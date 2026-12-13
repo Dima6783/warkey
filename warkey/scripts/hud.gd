@@ -20,7 +20,7 @@ var game: Game
 var view: View
 var touch := false
 var opt := {bots = 1, side = 1, sens = 10.0, vol = 7.0, mode = 0, name = "", server = Data.SHARED_SERVER, fov = 62.0, cross = 0, cross_size = 10.0,
-	map = "port", keys = {}, sens_touch = 10.0, sens_scope = 28.0, invert = 0, crouch_t = 0, touch_ui = 0, pads = {}, pad_size = 100.0, pad_alpha = 60.0, lefty = 0, lens = 0, gfx = -1, lang = 0,
+	map = "port", keys = {}, sens_touch = 10.0, sens_scope = 28.0, invert = 0, crouch_t = 0, touch_ui = 0, pads = {}, pad_size = 100.0, pad_alpha = 60.0, lefty = 0, lens = 0, gfx = -1, people = 0, lang = 0,
 	aim_t = 0, net_bots = 0, voice = 1, voice_to = 0, voice_vol = 5.0}
 var stat := {matches = 0, wins = 0, kills = 0, deaths = 0, heads = 0}
 var net: Net
@@ -122,6 +122,7 @@ func setup(g: Game, v: View, n: Net) -> void:
 	# на компьютере сенсорных кругов нет, пока экрана не коснулись пальцем
 	touch = [mobile, true, false][clampi(int(opt.touch_ui), 0, 2)]
 	if int(opt.gfx) < 0: opt.gfx = 0 if mobile else 2
+	Models.style = clampi(int(opt.people), 0, 2)
 	Keys.load_from(opt.keys)
 	var th := Theme.new()
 	var bold := FontVariation.new()
@@ -880,6 +881,9 @@ func _build_side(m: Control) -> void:
 	ui.opt_lang = _choice(g, "Язык / Language", "lang", Lang.NAMES)
 	ui.opt_lang.item_selected.connect(_language)
 	ui.lang_top.selected = ui.opt_lang.selected
+	_choice(g, "Бойцы", "people", ["Объёмные", "Кубические", "Простые"]).item_selected.connect(func(i: int):
+		Models.style = i
+		view.dress())
 	ui.opt_gfx = _choice(g, "Графика", "gfx", ["Быстрая", "Средняя", "Красивая"])
 	_slider(g, "Громкость", "vol", 0, 10)
 	_slider(g, "Угол обзора", "fov", 52, 80)

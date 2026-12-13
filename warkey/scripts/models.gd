@@ -263,6 +263,100 @@ static func body(side: int) -> Node3D:
 	g.set_meta("ph", 0.0)
 	return g
 
+## Внешний вид бойцов: 0 объёмные модели, 1 кубические, 2 простые из фигур
+static var style := 0
+const RIG := ["pelvis", "torso", "head", "arm0", "fore0", "hand0", "arm1", "fore1", "hand1", "thigh0", "shin0", "foot0", "thigh1", "shin1", "foot1"]
+## Чем одеты команды: [атака, защита]. Вторая строка: облики для кубической модели
+const LOOKS := [
+	[[["swat", ""]], [["adventurer", ""], ["hooded", ""]]],
+	[[["cube", "j"], ["cube", "h"]], [["cube", "k"], ["cube", "d"]]]]
+static var _scenes := {}
+
+## Боец для команды side (0 защита, 1 атака), n: номер в команде
+static func fighter(side: int, n: int) -> Node3D:
+	if style >= LOOKS.size(): return body(side)
+	var set: Array = LOOKS[style][side]
+	var look: Array = set[n % set.size()]
+	# без файла модели (например, в чужой сборке) боец будет простым
+	if not _scenes.has(look[0]) and not ResourceLoader.exists("res://models/%s.glb" % look[0]): return body(side)
+	return skinned(look[0], look[1])
+
+## Модель из models/*.glb со скелетом RIG. Суставы двигает та же анимация, что и у простого бойца
+static func skinned(file: String, skin := "") -> Node3D:
+	if not _scenes.has(file): _scenes[file] = load("res://models/%s.glb" % file)
+	var g := Node3D.new()
+	var model: Node3D = _scenes[file].instantiate()
+	g.add_child(model)
+	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
+	mesh.material_override = _skin(skin)
+	# бойца видно, даже если его исходная поза за краем экрана
+	mesh.custom_aabb = AABB(Vector3(-1.2, -.3, -1.2), Vector3(2.4, 2.6, 2.4))
+	var up := Node3D.new()
+	up.position.y = .86
+	g.add_child(up)
+	var hd := Node3D.new()
+	hd.position.y = .76
+	up.add_child(hd)
+	var legs := []
+	var arms := []
+	for i in 2:
+		legs.append([Node3D.new(), Node3D.new(), Node3D.new()])
+		arms.append([Node3D.new(), Node3D.new(), Node3D.new()])
+		for o in legs[i]: g.add_child(o)
+		for o in arms[i]: up.add_child(o)
+	var hand := Node3D.new()
+	hand.position = Vector3(.08, .42, -.3)
+	up.add_child(hand)
+	g.set_meta("legs", legs)
+	g.set_meta("arms", arms)
+	g.set_meta("up", up)
+	g.set_meta("head", hd)
+	g.set_meta("hand", hand)
+	g.set_meta("gun", "")
+	g.set_meta("ph", 0.0)
+	g.set_meta("sh", .3 if file == "cube" else .18)
+	g.set_meta("skel", sk)
+	g.set_meta("bones", RIG.map(func(b): return sk.find_bone(b)))
+	return g
+
+static func _skin(skin: String) -> StandardMaterial3D:
+	var k := "skin " + skin
+	if not _mats.has(k):
+		var m := StandardMaterial3D.new()
+		m.roughness = .8
+		if skin == "":
+			m.vertex_color_use_as_albedo = true
+			m.vertex_color_is_srgb = true
+		else:
+			var im: Image = load("res://models/skins/%s.png" % skin).get_image()
+			if im.is_compressed(): im.decompress()
+			im.generate_mipmaps()
+			m.albedo_texture = ImageTexture.create_from_image(im)
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		_mats[k] = m
+	return _mats[k]
+
+## Переносит позу частей тела на скелет. Вызывать после того, как поза готова
+static func sync(g: Node3D) -> void:
+	if not g.has_meta("skel"): return
+	var sk: Skeleton3D = g.get_meta("skel")
+	var b: Array = g.get_meta("bones")
+	var up: Node3D = g.get_meta("up")
+	var turn: float = g.get_meta("turn", 0.0)
+	# таз поворачивается с ногами и лишь немного наклоняется с торсом
+	sk.set_bone_pose(b[0], Transform3D(Basis(Vector3.UP, -turn) * Basis.from_euler(up.rotation * .35), up.position))
+	sk.set_bone_pose(b[1], up.transform)
+	sk.set_bone_pose(b[2], up.transform * g.get_meta("head").transform)
+	var arms: Array = g.get_meta("arms")
+	var legs: Array = g.get_meta("legs")
+	for i in 2:
+		var a: Array = arms[i]
+		sk.set_bone_pose(b[3 + i * 3], up.transform * a[0].transform)
+		sk.set_bone_pose(b[4 + i * 3], up.transform * a[1].transform)
+		sk.set_bone_pose(b[5 + i * 3], up.transform * Transform3D(a[1].basis, a[2].position))
+		for j in 3: sk.set_bone_pose(b[9 + i * 3 + j], legs[i][j].transform)
+
 static var _cone: CylinderMesh
 
 ## Чуть сужается книзу: для ног и рук

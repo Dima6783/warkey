@@ -107,13 +107,17 @@ func _add(n: Node3D, life: float, f: Callable) -> void:
 	add_child(n)
 	fx.append({n = n, life = life, age = 0.0, f = f})
 
-func _on_round() -> void:
+## Создаёт тела бойцов заново: в начале раунда и когда в настройках сменили их вид
+func dress() -> void:
 	for n in bodies.values(): n.queue_free()
 	bodies.clear()
 	for e in game.ents:
-		var b := Models.body(game.side(e))
+		var b := Models.fighter(game.side(e), e.i)
 		add_child(b)
 		bodies[e] = b
+
+func _on_round() -> void:
+	dress()
 	for h in holes: h.queue_free()
 	holes.clear()
 	cam_y = game.me.eye()
@@ -284,6 +288,7 @@ func _body(e: Fighter, dt: float) -> void:
 	b.rotation = Vector3(0, e.yaw, 0)
 	if not e.alive:
 		_fall(e, b, up, legs)
+		Models.sync(b)
 		return
 	if b.get_meta("gun") != e.gun_id():
 		b.set_meta("gun", e.gun_id())
@@ -378,8 +383,10 @@ func _body(e: Fighter, dt: float) -> void:
 	var m: Node3D = b.get_meta("model")
 	m.get_meta("mag").visible = r < .2 or r > .55
 	var arms: Array = b.get_meta("arms")
-	Models.pose_arm(arms[0], Vector3(.21, .48, 0), right)
-	Models.pose_arm(arms[1], Vector3(-.21, .48, 0), left)
+	var sh: float = b.get_meta("sh", .21)
+	Models.pose_arm(arms[0], Vector3(sh, .48, 0), right)
+	Models.pose_arm(arms[1], Vector3(-sh, .48, 0), left)
+	Models.sync(b)
 
 static func _bell(r: float) -> float:
 	return smoothstep(0.0, .15, r) * (1.0 - smoothstep(.82, 1.0, r))
@@ -404,6 +411,7 @@ func _fall(e: Fighter, b: Node3D, up: Node3D, legs: Array) -> void:
 		# сначала стопы стоят и колени сгибаются, потом ноги расслабленно вытягиваются
 		var at := Vector3(side * .115, .085, [-.06, .1][i]).lerp(Vector3(side * (.2 + i * .06), .08 + i * .17, -.04 + i * .12), fall)
 		Models.pose_leg(legs[i], Vector3(side * .095, hip, 0), at, side * .3 * fall, knee * .5 + fall * .5)
+	b.set_meta("turn", 0.0)
 	up.position.y = hip
 	up.rotation = Vector3(sin(t * PI) * -.35, fall * .3, 0)
 	b.get_meta("head").rotation = Vector3(0, fall * .6, fall * .25)
@@ -411,7 +419,7 @@ func _fall(e: Fighter, b: Node3D, up: Node3D, legs: Array) -> void:
 	var arms: Array = b.get_meta("arms")
 	for i in 2:
 		var s := 1.0 - i * 2.0
-		Models.pose_arm(arms[i], Vector3(.21 * s, .48, 0), Vector3(.1 * s, .35, -.35).lerp(Vector3(.55 * s, .62 - i * .4, .05), fall))
+		Models.pose_arm(arms[i], Vector3(b.get_meta("sh", .21) * s, .48, 0), Vector3(.1 * s, .35, -.35).lerp(Vector3(.55 * s, .62 - i * .4, .05), fall))
 
 func _camera(dt: float) -> void:
 	var me := game.me

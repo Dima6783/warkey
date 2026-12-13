@@ -127,7 +127,7 @@ def main():
         for folder in (GAME, ROOT / "server", ROOT / "servers", ROOT / "docs"):
             for p in tree(folder):
                 z.write(p, p.relative_to(ROOT).as_posix())
-        for name in ("README.md", "LICENSE", "make_release.py", "ci/build.sh", "sign_android.ps1"):
+        for name in ("README.md", "LICENSE", "make_release.py", "tools/bake_models.py", "ci/build.sh", "sign_android.ps1"):
             z.write(ROOT / name, name)
 
     files = sorted(p for p in out.iterdir() if p.name.startswith(base))

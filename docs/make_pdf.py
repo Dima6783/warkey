@@ -22,7 +22,7 @@ BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C
 
 CSS = """
 @page { size: A4; margin: 20mm 19mm 21mm;
-  @bottom-left { content: "WARKEY 1.0  ·  Ключ от боя у тебя"; font: 8pt "Segoe UI", "Noto Sans", sans-serif; color: #6b7c80; }
+  @bottom-left { content: "WARKEY  ·  Ключ от боя у тебя"; font: 8pt "Segoe UI", "Noto Sans", sans-serif; color: #6b7c80; }
   @bottom-right { content: counter(page); font: 600 9pt "Segoe UI", "Noto Sans", sans-serif; color: #0c4250; } }
 @page cover { margin: 0; @bottom-left { content: none } @bottom-right { content: none } }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
