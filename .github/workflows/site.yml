@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      url: ${{ steps.second.outputs.page_url || steps.first.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -43,6 +43,13 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - id: pages
+      - id: first
         if: steps.on.outputs.pages == 'yes'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      # GitHub Pages иногда отвечает «try again later»
+      - if: steps.first.outcome == 'failure'
+        run: sleep 45
+      - id: second
+        if: steps.first.outcome == 'failure'
         uses: actions/deploy-pages@v4
