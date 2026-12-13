@@ -534,7 +534,7 @@ keytool -genkeypair -keystore release.keystore -alias mygame -keyalg RSA -keysiz
 
 3. В окне экспорта впишите ключ в раздел Keystore и соберите APK.
 
-Храните ключ и пароль отдельно от кода. Без них нельзя выпустить обновление, которое встанет поверх старой версии. `sign_android.ps1` делает всё это одной командой, но ждёт готовую папку: Godot в `godot-editor\app`, Java в `godot-editor\app\editor_data\java-sdk-17`, Android SDK в `godot-editor\app\editor_data\android-sdk` с build-tools 36.1.0.
+Храните ключ и пароль отдельно от кода. Без них нельзя выпустить обновление, которое встанет поверх старой версии. APK без подписи собирает и GitHub: поставьте тег вида `android-1.3`, скачайте файл из ветки `apk-unsigned` и подпишите его: `sign_android.ps1 -From <файл>`. Без `-From` скрипт `sign_android.ps1` делает всё на вашем компьютере одной командой, но ждёт готовую папку: Godot в `godot-editor\app`, Java в `godot-editor\app\editor_data\java-sdk-17`, Android SDK в `godot-editor\app\editor_data\android-sdk` с build-tools 36.1.0.
 
 **Этот документ в PDF.** Нужны Python с пакетами `markdown-it-py` и `pypdf` и браузер Edge или Chrome:
 
