@@ -1,0 +1,26 @@
+# Ключ подписи и пароли никогда не попадают в проект
+keys/
+*.keystore
+*.jks
+export_credentials.cfg
+server.json
+.env
+
+# Редактор, готовые сборки и выпуски
+godot-editor/
+builds/
+release/
+old-solyanoy-rubezh/
+.godot-ci/
+
+# Временное
+.godot/
+android/
+__pycache__/
+*.pyc
+*.part
+server/maps/
+.claude/
+Thumbs.db
+desktop.ini
+.DS_Store

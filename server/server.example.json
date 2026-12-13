@@ -1,0 +1,12 @@
+{
+  "name": "Мой сервер",
+  "host": "0.0.0.0",
+  "port": 7777,
+  "max_rooms": 100,
+  "max_per_ip": 12,
+  "discovery": false,
+  "maps_dir": "maps",
+  "max_maps": 500,
+  "allow_upload": true,
+  "upload_password": ""
+}

@@ -1,0 +1,22 @@
+# Автозапуск на Linux. Скопируйте в /etc/systemd/system/, папку server положите в /opt/warkey
+[Unit]
+Description=Сервер WARKEY
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/warkey/server.py
+WorkingDirectory=/opt/warkey
+Restart=always
+RestartSec=3
+DynamicUser=yes
+# сервер может писать только в папку с картами: /var/lib/warkey
+StateDirectory=warkey
+Environment=WARKEY_MAPS_DIR=/var/lib/warkey
+Environment=WARKEY_DISCOVERY=false
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
