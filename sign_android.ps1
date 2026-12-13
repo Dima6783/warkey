@@ -17,8 +17,12 @@ try {
     $new = -not (Test-Path -LiteralPath $KeyFile)
     if (-not $pass) {
         if ($new) { Write-Host 'Придумайте пароль для ключа: не короче 8 знаков, латинские буквы и цифры.' }
-        $pass = Read-Secret 'Пароль ключа'
-        if ($new -and $pass -cne (Read-Secret 'Повторите пароль')) { throw 'Пароли не совпали' }
+        while ($true) { # опечатка не прерывает работу, выход: Ctrl+C
+            $pass = Read-Secret 'Пароль ключа'
+            if ($pass -notmatch '^[\x21-\x7e]{8,}$') { Write-Host "Введено знаков: $($pass.Length). Нужно не меньше 8, без пробелов и русских букв. Ещё раз."; continue }
+            if ($new -and $pass -cne (Read-Secret 'Повторите пароль')) { Write-Host 'Пароли не совпали. Ещё раз с начала.'; continue }
+            break
+        }
     }
     if ($pass -notmatch '^[\x21-\x7e]{8,}$') { throw 'Пароль должен быть не короче 8 знаков, без пробелов и русских букв' }
     $env:WARKEY_STORE = $pass
