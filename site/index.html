@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WARKEY: серверы и трейлер</title>
+<meta name="description" content="Бесплатный командный шутер 5 на 5 с открытым кодом. Список серверов и трейлер.">
+<meta property="og:title" content="WARKEY">
+<meta property="og:description" content="Ключ от боя у тебя. Бесплатный шутер 5 на 5 с открытым кодом и редактором карт.">
+<meta property="og:image" content="https://dima6783.github.io/warkey/poster.jpg">
+<style>
+:root { color-scheme: dark; --deep: #072b35; --sea: #0c4250; --salt: #f6f2e9; --coral: #ff8a66; --hot: #ef5b36; --dim: #a9c3c2; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--deep); color: var(--salt); font: 17px/1.55 "Segoe UI", system-ui, "Noto Sans", sans-serif; }
+a { color: var(--coral); }
+main, footer { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 40px; align-items: center; padding: 56px 0 64px; }
+h1 { margin: 0; font-size: clamp(52px, 8vw, 84px); line-height: 1; font-weight: 800; letter-spacing: -.02em; }
+.slogan { margin: 12px 0 16px; font-size: 26px; line-height: 1.25; font-weight: 600; color: var(--coral); }
+.hero p { margin: 0 0 24px; color: #d6e4e1; }
+video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: #000; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-block; padding: 12px 20px; border-radius: 6px; background: var(--salt); color: var(--deep); font-weight: 600; text-decoration: none; }
+.btn.hot { background: var(--hot); color: #220a03; }
+.btn:hover { filter: brightness(1.1); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+h2 { margin: 0; font-size: 32px; line-height: 1.2; letter-spacing: -.01em; }
+section { padding: 0 0 64px; }
+.head { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+.when { color: var(--dim); font-size: 15px; }
+.list { margin: 0; padding: 0; list-style: none; background: var(--sea); border-radius: 8px; }
+.list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 24px; align-items: center; padding: 16px 20px; }
+.list li + li { border-top: 1px solid #1b5766; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.about, .state { color: var(--dim); font-size: 15px; }
+.state { font-variant-numeric: tabular-nums; text-align: right; }
+.state.on { color: #93e6a0; }
+button { font: 600 15px/1.4 Consolas, ui-monospace, monospace; padding: 8px 12px; border: 1px solid #39707d; border-radius: 6px; background: transparent; color: var(--salt); cursor: pointer; overflow-wrap: anywhere; }
+button:hover { background: #14505f; }
+.empty { padding: 32px 20px; background: var(--sea); border-radius: 8px; }
+.empty p { margin: 0 0 16px; max-width: 60ch; }
+ol { padding-left: 24px; max-width: 68ch; } li { margin-bottom: 8px; } .list li { margin: 0; }
+code { font: .92em Consolas, ui-monospace, monospace; background: var(--sea); padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+footer { padding: 24px 24px 48px; color: var(--dim); font-size: 15px; }
+@media (max-width: 820px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 36px 0 48px; } }
+@media (max-width: 600px) { .list li { grid-template-columns: minmax(0, 1fr) auto; } .list button { grid-column: 1 / -1; justify-self: start; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <div>
+      <h1>WARKEY</h1>
+      <div class="slogan">Ключ от боя у тебя.</div>
+      <p>Бесплатный командный шутер 5 на 5 с редактором карт и голосовым чатом. Windows, Linux и Android, без доната и рекламы.</p>
+      <div class="row">
+        <a class="btn hot" href="https://github.com/Dima6783/warkey/releases">Скачать</a>
+        <a class="btn" href="https://github.com/Dima6783/warkey">Исходный код</a>
+      </div>
+    </div>
+    <video controls preload="none" poster="poster.jpg" src="trailer.mp4" aria-label="Трейлер WARKEY"></video>
+  </div>
+
+  <section>
+    <div class="head"><h2>Серверы</h2><span class="when" id="when"></span></div>
+    <div id="servers"><div class="empty"><p>Загружаю список...</p></div></div>
+  </section>
+
+  <section>
+    <h2>Разместить свой сервер</h2>
+    <ol>
+      <li>Запустите сервер на машине с публичным адресом и откройте порт TCP 7777. Нужен только Python: <a href="https://github.com/Dima6783/warkey/tree/main/server">инструкция</a>.</li>
+      <li>Заполните <a href="https://github.com/Dima6783/warkey/issues/new?template=server.yml">заявку на GitHub</a>: название, адрес и пара слов о сервере. Автомат сразу проверит, что сервер отвечает.</li>
+      <li>После одобрения сервер появится здесь и в игре: «Игра по сети», затем «Серверы».</li>
+    </ol>
+  </section>
+</main>
+<footer>Студия LMC. Игра, сервер и этот сайт открыты по лицензии MIT. Серверы держат сами игроки.</footer>
+<script>
+const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const box = document.getElementById('servers');
+const say = text => { const d = $('div', 'empty'); d.append($('p', '', text)); const a = $('a', 'btn hot', 'Разместить сервер'); a.href = 'https://github.com/Dima6783/warkey/issues/new?template=server.yml'; d.append(a); box.replaceChildren(d); };
+fetch('status.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject()).then(data => {
+  document.getElementById('when').textContent = 'Проверено ' + new Date(data.time * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  if (!data.servers.length) return say('В каталоге пока нет серверов. Разместите свой первым, и его увидят все игроки.');
+  const list = $('ul', 'list');
+  for (const s of data.servers) {
+    const li = $('li'), info = $('div'), copy = $('button', '', s.address);
+    info.append($('div', 'name', s.name + (s.region ? ', ' + s.region : '')));
+    if (s.about) info.append($('div', 'about', s.about));
+    copy.title = 'Скопировать адрес';
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(s.address); copy.textContent = 'Скопировано'; setTimeout(() => copy.textContent = s.address, 1500); } catch { getSelection().selectAllChildren(copy); } };
+    li.append(info, $('div', 'state' + (s.online ? ' on' : ''), s.online ? `комнат ${s.rooms}, игроков ${s.players}` : 'не отвечает'), copy);
+    list.append(li);
+  }
+  box.replaceChildren(list);
+}).catch(() => say('Список серверов сейчас недоступен. Попробуйте обновить страницу.'));
+</script>
+</body>
+</html>

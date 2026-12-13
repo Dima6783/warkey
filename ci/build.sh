@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${1:-1.0}"
+VERSION="${1:-1.1}"
 GODOT_VERSION="4.8-stable"
 CACHE="$PWD/.godot-ci"
 URL="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION"
@@ -30,6 +30,7 @@ fi
 
 echo "== Проверки"
 (cd server && python3 -B -m unittest test_server)
+(cd servers && python3 -B -m unittest test_catalog)
 "$GODOT" --headless --path warkey --import
 timeout 600 "$GODOT" --headless --path warkey --script res://tests/sim.gd 2>&1 | tee "$CACHE/sim.log"
 if grep -qE "$BAD" "$CACHE/sim.log"; then echo "Проверка матчей не прошла"; exit 1; fi

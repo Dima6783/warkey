@@ -1,4 +1,4 @@
-"""Собирает папку выпуска: python make_release.py 1.0
+"""Собирает папку выпуска: python make_release.py 1.1
 
 Берёт готовые сборки из builds, складывает архивы в release/v1.0 и считает контрольные суммы.
 """
@@ -83,7 +83,7 @@ def tree(folder):
 
 
 def main():
-    version = sys.argv[1] if len(sys.argv) > 1 else "1.0"
+    version = sys.argv[1] if len(sys.argv) > 1 else "1.1"
     out = ROOT / "release" / ("v" + version)
     out.mkdir(parents=True, exist_ok=True)
     for old in out.iterdir():
@@ -111,7 +111,10 @@ def main():
             t.addfile(info, io.BytesIO(data))
 
     apk = ROOT / "builds/android/Warkey.apk"
-    if apk.exists():
+    fresh = max(p.stat().st_mtime for p in GAME.rglob("*.gd") if "tests" not in p.parts)
+    if apk.exists() and apk.stat().st_mtime < fresh:
+        print("APK старее кода: соберите его заново через sign_android.ps1. Выпуск будет без Android")
+    elif apk.exists():
         shutil.copyfile(apk, out / (base + "android.apk"))
     else:
         print("APK нет, выпуск будет без Android")
@@ -121,7 +124,7 @@ def main():
             z.write(p, "server/" + p.relative_to(ROOT / "server").as_posix())
         z.writestr("server/LICENSE", mit)
     with zipfile.ZipFile(out / (base + "source.zip"), "w", zipfile.ZIP_DEFLATED) as z:
-        for folder in (GAME, ROOT / "server", ROOT / "docs"):
+        for folder in (GAME, ROOT / "server", ROOT / "servers", ROOT / "docs"):
             for p in tree(folder):
                 z.write(p, p.relative_to(ROOT).as_posix())
         for name in ("README.md", "LICENSE", "make_release.py", "ci/build.sh", "sign_android.ps1"):

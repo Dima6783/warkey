@@ -24,3 +24,4 @@ server/maps/
 Thumbs.db
 desktop.ini
 .DS_Store
+site/status.json

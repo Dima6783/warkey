@@ -1,6 +1,6 @@
 ﻿# Собирает APK с вашим ключом и обновляет папку выпуска.
 # Первый запуск создаёт ключ, следующие используют его же.
-param([string]$Version = '1.0', [string]$KeyFile = '')
+param([string]$Version = '1.1', [string]$KeyFile = '')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $data = Join-Path $root 'godot-editor\app\editor_data'

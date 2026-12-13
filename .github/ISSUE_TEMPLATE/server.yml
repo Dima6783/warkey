@@ -1,0 +1,30 @@
+name: Разместить сервер / Add a server
+description: Добавить свой сервер в каталог, чтобы его видели все игроки
+title: "Сервер: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Сервер должен работать и быть виден из интернета: его проверит автомат. Адрес сервера станет публичным.
+        Your server must be running and reachable from the internet. Its address will be public.
+  - type: input
+    attributes:
+      label: Название
+      description: "Server name, до 28 знаков"
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Адрес и порт
+      description: "Address and port"
+      placeholder: play.example.com:7777
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Где находится
+      description: "Region: город или страна, до 24 знаков"
+  - type: input
+    attributes:
+      label: Описание
+      description: "About, до 80 знаков"

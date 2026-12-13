@@ -37,6 +37,9 @@ const PHRASES := ["Идём на A", "Идём на B", "Нужна помощь
 
 ## Адрес общего сервера: впишите свой, и он будет у всех игроков по умолчанию
 const SHARED_SERVER := "127.0.0.1:7777"
+## Каталог серверов: откуда игра берёт список и где подают заявку. В своей версии игры впишите свои адреса
+const CATALOG := "https://raw.githubusercontent.com/Dima6783/warkey/main/servers/servers.json"
+const CATALOG_ADD := "https://github.com/Dima6783/warkey/issues/new?template=server.yml"
 
 ## Чья модель и чей звук у оружия
 static func look(k: String) -> String:

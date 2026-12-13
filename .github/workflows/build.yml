@@ -24,7 +24,7 @@ jobs:
           key: godot-4.8-stable-v1
       - name: Build
         run: |
-          version=1.0
+          version=1.1
           if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
           bash ci/build.sh "$version"
       - uses: actions/upload-artifact@v4

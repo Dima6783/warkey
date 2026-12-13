@@ -44,6 +44,8 @@ var stick_v := Vector2.ZERO
 var look_ids := {}
 var held := {} # id пальца -> кнопка
 var found := {} # сервер -> [адрес, комнаты]
+var catalog := Catalog.new()
+var listing := false # в окне сети показан каталог, а не комнаты
 var map_ids: Array = []
 var rebind := "" # какое действие ждёт клавишу
 var arrange := "" # какую сенсорную кнопку двигают
@@ -776,7 +778,7 @@ func _build_side(m: Control) -> void:
 		opt.name = s
 		_save())
 	label(g, "Адрес сервера", 18)
-	_edit(g, opt.server, "адрес:7777", 80, func(s: String):
+	ui.addr = _edit(g, opt.server, "адрес:7777", 80, func(s: String):
 		opt.server = s
 		_save())
 	label(g, "Пароль комнаты", 18)
@@ -792,8 +794,16 @@ func _build_side(m: Control) -> void:
 		opt.net_bots = i
 		_save())
 	g.add_child(nb)
-	button(v, "Найти комнаты", _search)
 	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	v.add_child(h)
+	button(h, "Найти комнаты", _search).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button(h, "Серверы", func():
+		listing = true
+		catalog.refresh()).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.add_child(catalog)
+	catalog.changed.connect(func(t: String): if listing: _servers(t))
+	h = HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	v.add_child(h)
 	button(h, "Создать на сервере", func():
@@ -1033,13 +1043,38 @@ func _room_info() -> Dictionary:
 	return {name = Lang.t("Комната %s") % opt.name, player = opt.name, mode = Data.MODE_IDS[int(opt.mode)], password = ui.pw.text, map = MapData.by_id(opt.map).name, bots = int(opt.net_bots) == 1}
 
 func _search() -> void:
+	listing = false
+	catalog.stop()
 	found.clear()
 	for c in ui.rooms.get_children(): c.queue_free()
 	ui.net_s.text = "Ищу комнаты..."
 	net.discover()
 	net.browse(opt.server)
 
+## Серверы из каталога: нажатие подставляет адрес и ищет там комнаты
+func _servers(text: String) -> void:
+	for c in ui.rooms.get_children(): c.queue_free()
+	for r in catalog.rows:
+		var s: String = r.name + (", " + r.region if r.region != "" else "") + "\n"
+		match r.state:
+			"on": s += Lang.t("Комнат %d, игроков %d, %d мс") % [r.rooms, r.players, r.ping]
+			"off": s += Lang.t("Не отвечает")
+			_: s += Lang.t("Проверяю...")
+		var b := button(ui.rooms, s, func():
+			opt.server = r.address
+			ui.addr.text = r.address
+			_save()
+			_search())
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.tooltip_text = r.about
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 16)
+		b.disabled = r.state != "on"
+	button(ui.rooms, "Разместить свой сервер", func(): OS.shell_open(Data.CATALOG_ADD)).add_theme_font_size_override("font_size", 16)
+	ui.net_s.text = text
+
 func _rooms() -> void:
+	if listing: return
 	for c in ui.rooms.get_children(): c.queue_free()
 	var n := 0
 	for sid in found:

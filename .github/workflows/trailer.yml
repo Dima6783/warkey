@@ -1,0 +1,23 @@
+# Тег вида trailer-1.1 публикует трейлер отдельным выпуском.
+name: trailer
+
+on:
+  push:
+    tags: ["trailer-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          cp site/trailer.mp4 out/WARKEY-trailer-ru.mp4
+          cp site/trailer-en.mp4 out/WARKEY-trailer-en.mp4
+          gh release create "$GITHUB_REF_NAME" out/* --latest=false --title "WARKEY: трейлер" --notes-file .github/trailer-release.md

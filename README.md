@@ -8,10 +8,14 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 
 Бесплатный командный шутер 5 на 5 на Godot 4.8: без доната и рекламы, с редактором карт, голосовым чатом и сервером на Python. Языки: русский, английский, турецкий, украинский.
 
+[Трейлер](https://github.com/Dima6783/warkey/releases/tag/trailer-1.1), 42 секунды. [Trailer in English](https://github.com/Dima6783/warkey/releases/tag/trailer-1.1).
+
 | Папка | Что внутри |
 |---|---|
 | `warkey` | проект Godot |
 | `server` | общий сервер и [инструкция к нему](server/README.md) |
+| `servers` | каталог серверов: [как разместить свой](docs/WARKEY.md#разместить-сервер-в-каталоге) |
+| `site` | страница проекта со списком серверов и трейлером |
 | `docs` | [полная документация](docs/WARKEY.md), её же в PDF можно скачать в [релизах](https://github.com/Dima6783/warkey/releases) |
 | `ci` | сборка для GitHub и GitLab |
 | `brand` | логотип студии LMC |
@@ -33,6 +37,7 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 ## Игра по сети
 
 - **Домашняя сеть, сервер не нужен:** «Игра по сети», затем «Создать в своей сети». Друзья в той же сети нажимают «Найти комнаты». Если комната не нашлась, пусть впишут адрес, который виден у вас на паузе.
+- **Сервер из каталога:** нажмите «Серверы» и выберите сервер из списка. Там же можно [разместить свой](https://github.com/Dima6783/warkey/issues/new?template=server.yml).
 - **Общий сервер:** впишите его адрес и нажмите «Создать на сервере».
 
 При первом запуске Windows спросит о доступе к сети: разрешите его для частных сетей. Ведущий может исключить игрока на паузе. Если ведущий выйдет, комната закроется.
@@ -64,7 +69,7 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 
 ## Собрать самому
 
-На Linux всё делает одна команда: `bash ci/build.sh`. Она сама скачает Godot 4.8, проверит игру и положит архивы в `release`. То же самое запускают GitHub Actions (`.github/workflows/build.yml`) и GitLab CI (`.gitlab-ci.yml`) после каждого изменения. Тег `v1.0` на GitHub создаёт черновик выпуска.
+На Linux всё делает одна команда: `bash ci/build.sh`. Она сама скачает Godot 4.8, проверит игру и положит архивы в `release`. То же самое запускают GitHub Actions (`.github/workflows/build.yml`) и GitLab CI (`.gitlab-ci.yml`) после каждого изменения. Тег `v1.1` на GitHub создаёт черновик выпуска.
 
 В редакторе Godot: «Проект → Экспорт». Для Android нужны Java (JDK 17), Android SDK и свой ключ подписи, его указывают в настройках экспорта. `sign_android.ps1` делает то же одной командой, но рассчитан на папку `godot-editor` с Godot, Java и SDK внутри: она описана в документации. Для iPhone нужен Mac с Xcode и аккаунт разработчика Apple.
 

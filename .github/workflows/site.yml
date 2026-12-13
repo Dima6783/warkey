@@ -1,0 +1,48 @@
+# Сайт проекта: каталог серверов со статусом и трейлер. Статус обновляется каждые полчаса.
+name: site
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "servers/**", ".github/workflows/site.yml"]
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          (cd servers && python3 -B -m unittest test_catalog)
+          python3 -B servers/catalog.py status site/status.json
+      # пока сайт не включён (Settings, Pages, Source: GitHub Actions), публиковать некуда
+      - id: on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then echo "pages=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Сайт не включён: Settings, Pages, Source: GitHub Actions"; fi
+      - if: steps.on.outputs.pages == 'yes'
+        uses: actions/configure-pages@v5
+      - if: steps.on.outputs.pages == 'yes'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: pages
+        if: steps.on.outputs.pages == 'yes'
+        uses: actions/deploy-pages@v4
