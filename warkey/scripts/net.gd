@@ -3,6 +3,7 @@ extends Node
 ## Связь с сервером на Python. Ведущий считает матч и рассылает снимки, гости шлют ввод.
 
 signal rooms_changed(rooms: Array, address: String, sid: String)
+signal lan_found(rooms: Array, address: String, sid: String, title: String) # ответила игра из домашней сети
 signal maps_listed(maps: Array)
 signal map_received(m: MapData)
 signal map_saved(name: String)
@@ -28,7 +29,9 @@ var buf := PackedByteArray()
 var obuf := PackedByteArray() # ещё не отправленное: медленная сеть не тормозит игру
 var local: LanServer = null # сервер внутри игры
 var udp: PacketPeerUDP = null # поиск в локальной сети
-var udp_t := 0.0
+var seek := 0 # 0: не искать, 1: изредка (открыто меню), 2: часто (открыт список комнат)
+var ask_t := 0.0
+var sweep_t := 0.0
 var state := "off" # off, connecting, lobby, host, guest
 var after: Callable # что сделать после соединения
 var addr := ""
@@ -78,12 +81,14 @@ func _stop_local() -> void:
 		local.queue_free()
 	local = null
 
+static func is_home(a: String) -> bool:
+	return a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and a.get_slice(".", 1).to_int() in range(16, 32))
+
 ## Адреса этого устройства в домашней сети
 static func home_addresses() -> PackedStringArray:
 	var o: PackedStringArray = []
 	for a in IP.get_local_addresses():
-		if a.begins_with("192.168.") or a.begins_with("10."): o.append(a)
-		elif a.begins_with("172.") and a.get_slice(".", 1).to_int() in range(16, 32): o.append(a)
+		if is_home(a): o.append(a)
 	return o
 
 func list_maps(address: String) -> void:
@@ -98,33 +103,59 @@ func put_map(address: String, m: MapData, player: String, password: String) -> v
 func kick(id: int) -> void:
 	if state == "host": _json({op = "kick", id = id})
 
-## Ищет серверы в локальной сети, ответы приходят через rooms_changed
+## Спросить сеть прямо сейчас, не дожидаясь очереди
 func discover() -> void:
-	udp = PacketPeerUDP.new()
-	udp.set_broadcast_enabled(true)
-	if udp.bind(0) != OK:
+	ask_t = 0.0
+	sweep_t = 0.0
+
+## Постоянный поиск игр в домашней сети. Ответы приходят через lan_found
+func _discovery(dt: float) -> void:
+	if seek == 0 or online():
+		if udp: udp.close()
 		udp = null
 		return
-	udp_t = 2.5
-	var to := {"255.255.255.255": 1, "127.0.0.1": 1}
-	for a in home_addresses(): to[a.substr(0, a.rfind(".")) + ".255"] = 1
-	for a in to:
-		udp.set_dest_address(a, LanServer.UDP_PORT)
-		udp.put_packet(LanServer.ASK)
-
-func _discovery(dt: float) -> void:
-	udp_t -= dt
-	for _i in 32:
+	ask_t -= dt
+	sweep_t -= dt
+	if ask_t <= 0.0:
+		ask_t = 2.0 if seek == 2 else 4.0
+		_ask()
+	if not udp: return
+	for _i in 64:
 		if udp.get_available_packet_count() == 0: break
 		var d := udp.get_packet()
 		var from := udp.get_packet_ip()
 		if d.size() > 4096: continue
 		var m = JSON.parse_string(d.get_string_from_utf8())
 		if m is Dictionary and m.get("rooms") is Array and m.get("port") is float and m.get("protocol") == PROTOCOL:
-			rooms_changed.emit(m.rooms, "%s:%d" % [from, int(m.port)], str(m.get("sid", "")))
-	if udp_t <= 0.0:
-		udp.close()
-		udp = null
+			lan_found.emit(m.rooms, "%s:%d" % [from, int(m.port)], str(m.get("sid", "")).left(40), str(m.get("name", "")).left(28))
+
+func _ask() -> void:
+	if not udp:
+		udp = PacketPeerUDP.new()
+		udp.set_broadcast_enabled(true)
+		if udp.bind(0) != OK:
+			udp = null
+			return
+	var to := {"255.255.255.255": 1, "127.0.0.1": 1}
+	for a in home_addresses(): to[a.substr(0, a.rfind(".")) + ".255"] = 1
+	# телефоны и некоторые роутеры не пропускают общий запрос, поэтому при открытом списке спрашиваем и каждого отдельно
+	if seek == 2 and sweep_t <= 0.0:
+		sweep_t = 10.0
+		for a in _sweep_addresses():
+			for i in range(1, 255): to[a.substr(0, a.rfind(".") + 1) + str(i)] = 1
+	for a in to:
+		udp.set_dest_address(a, LanServer.UDP_PORT)
+		udp.put_packet(LanServer.ASK)
+
+## На телефоне опрашиваем только Wi-Fi: в мобильной сети соседние адреса чужие
+static func _sweep_addresses() -> Array:
+	var home := home_addresses()
+	var o := []
+	for f in IP.get_local_interfaces():
+		var n := str(f.name)
+		if OS.has_feature("android") and not (n.begins_with("wlan") or n.begins_with("swlan") or n.begins_with("ap")): continue
+		for a in f.addresses: if home.has(a) and o.size() < 6: o.append(a)
+	return o
 
 func _with(address: String, f: Callable) -> void:
 	if online(): return
@@ -178,7 +209,7 @@ func _drop(text: String) -> void:
 	else: failed.emit(text)
 
 func _process(dt: float) -> void:
-	if udp: _discovery(dt)
+	_discovery(dt)
 	if not tcp: return
 	tcp.poll()
 	var s := tcp.get_status()

@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${1:-1.1}"
+VERSION="${1:-1.2}"
 GODOT_VERSION="4.8-stable"
 CACHE="$PWD/.godot-ci"
 URL="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION"

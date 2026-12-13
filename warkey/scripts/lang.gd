@@ -376,6 +376,10 @@ const T := {
 	"Загружаю список...": ["Loading the list...", "Liste yükleniyor...", "Завантажую список..."],
 	"Карт на сервере: %d": ["Maps on the server: %d", "Sunucudaki harita: %d", "Карт на сервері: %d"],
 	"%s, %d × %d, автор %s": ["%s, %d × %d, by %s", "%s, %d × %d, yapan: %s", "%s, %d × %d, автор %s"],
+	# игры в домашней сети
+	"В вашей сети: %s": ["On your network: %s", "Ağınızda: %s", "У вашій мережі: %s"],
+	"Игр в вашей сети: %d": ["Games on your network: %d", "Ağınızdaki oyunlar: %d", "Ігор у вашій мережі: %d"],
+	"Сервер %s: комнат нет, создайте свою": ["Server %s: no rooms yet, create one", "Sunucu %s: oda yok, sen oluştur", "Сервер %s: кімнат немає, створіть свою"],
 	# каталог серверов
 	"Серверы": ["Servers", "Sunucular", "Сервери"],
 	"Загружаю список серверов...": ["Loading the server list...", "Sunucu listesi yükleniyor...", "Завантажую список серверів..."],

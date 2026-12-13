@@ -74,7 +74,7 @@ func _run() -> void:
 			_fit(id)
 		h.ui.set_p.visible = false
 		h.ui.net_p.visible = true
-		h.found = {"x": ["1.2.3.4:7777", [{id = 1, name = Lang.t("Комната %s") % "LMC", mode = "short", players = 2, max = 10, locked = true, map = "Соляной порт", bots = true}]]}
+		h.found = {"x": {address = "1.2.3.4:7777", lan = 1 << 60, title = "LMC", rooms = [{id = 1.0, name = Lang.t("Комната %s") % "LMC", mode = "short", players = 2.0, max = 10.0, locked = true, map = "Соляной порт", bots = true}]}}
 		h._rooms()
 		await _snap(id + "_net")
 		_fit(id)

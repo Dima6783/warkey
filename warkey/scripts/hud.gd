@@ -43,8 +43,10 @@ var stick_o := Vector2.ZERO
 var stick_v := Vector2.ZERO
 var look_ids := {}
 var held := {} # id пальца -> кнопка
-var found := {} # сервер -> [адрес, комнаты]
+const LAN_WAIT := 10000 # столько мс игра из сети остаётся в списке без ответа
+var found := {} # сервер -> {address, rooms, lan: когда отвечал в своей сети или 0, title}
 var catalog := Catalog.new()
+var browsing := false # ждём список с общего сервера: его молчание не повод прятать найденное в сети
 var listing := false # в окне сети показан каталог, а не комнаты
 var map_ids: Array = []
 var rebind := "" # какое действие ждёт клавишу
@@ -662,6 +664,18 @@ func _build_menu() -> void:
 	lg.item_selected.connect(_language)
 	m.add_child(lg)
 	ui.lang_top = lg
+	# игра в домашней сети нашлась сама
+	ui.lan = button(m, "", func():
+		ui.set_p.visible = false
+		ui.net_p.visible = true
+		_search(), true)
+	ui.lan.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	ui.lan.add_theme_font_size_override("font_size", 18)
+	ui.lan.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	ui.lan.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	ui.lan.offset_right = -242
+	ui.lan.offset_top = 16
+	ui.lan.visible = false
 	ui.leave = button(h, "Покинуть", func(): left_room.emit())
 	ui.leave.visible = false
 	button(h, "Выход", func(): get_tree().quit()).visible = not OS.has_feature("web")
@@ -807,6 +821,7 @@ func _build_side(m: Control) -> void:
 	h.add_theme_constant_override("separation", 10)
 	v.add_child(h)
 	button(h, "Создать на сервере", func():
+		browsing = false
 		ui.net_s.text = "Создаю комнату..."
 		net.create(opt.server, _room_info()), true).add_theme_font_size_override("font_size", 19)
 	button(h, "Создать в своей сети", func(): net.create_local(_room_info()), true).add_theme_font_size_override("font_size", 19)
@@ -819,11 +834,14 @@ func _build_side(m: Control) -> void:
 	ui.rooms.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(ui.rooms)
 	net.rooms_changed.connect(func(list: Array, address: String, sid: String):
-		found[sid if sid != "" else address] = [address, list]
+		var k := sid if sid != "" else address
+		found[k] = {address = address, rooms = list, lan = found[k].lan if found.has(k) else 0, title = ""}
 		_rooms())
+	net.lan_found.connect(_lan)
 	net.failed.connect(func(t: String):
-		ui.net_s.text = t
-		if found.size(): _rooms())
+		if browsing and found.size(): pass
+		else: ui.net_s.text = t
+		browsing = false)
 	net.notice.connect(func(t: String):
 		_line([[t, SALT]], false)
 		_players())
@@ -935,6 +953,7 @@ func _language(i: int) -> void:
 	_show_stat()
 	_players()
 	if found.size(): _rooms()
+	_lan_hint()
 	_save()
 
 func voice_problem(text: String) -> void:
@@ -954,6 +973,7 @@ func _mic_test() -> void:
 	ui.mic_b.text = "Остановить проверку" if voice.test else "Проверить микрофон"
 
 func _process(_dt: float) -> void:
+	_seek()
 	if not voice: return
 	if voice.test and not ui.mic_b.is_visible_in_tree(): _mic_test() # ушли из настроек: микрофон закрываем
 	ui.mic_v.value = voice.level * 100.0
@@ -1048,6 +1068,7 @@ func _search() -> void:
 	found.clear()
 	for c in ui.rooms.get_children(): c.queue_free()
 	ui.net_s.text = "Ищу комнаты..."
+	browsing = true
 	net.discover()
 	net.browse(opt.server)
 
@@ -1073,17 +1094,58 @@ func _servers(text: String) -> void:
 	button(ui.rooms, "Разместить свой сервер", func(): OS.shell_open(Data.CATALOG_ADD)).add_theme_font_size_override("font_size", 16)
 	ui.net_s.text = text
 
+## Пока открыто меню, игры в домашней сети ищутся сами, а замолчавшие пропадают
+func _seek() -> void:
+	net.seek = 0 if OS.has_feature("web") or not ui.menu.visible or net.online() else (2 if ui.net_p.visible else 1)
+	var gone := found.keys().filter(func(k): return found[k].lan > 0 and Time.get_ticks_msec() - found[k].lan > LAN_WAIT)
+	for k in gone: found.erase(k)
+	if gone.size():
+		_rooms()
+		_lan_hint()
+	if net.online(): ui.lan.visible = false
+
+func _lan(list: Array, address: String, sid: String, title: String) -> void:
+	var k := sid if sid != "" else address
+	var old = found.get(k)
+	if old == null and found.size() >= 40: return
+	# один сервер отвечает с нескольких адресов: держимся первого, но домашняя сеть лучше VPN
+	var keep: bool = old != null and (Net.is_home(old.address) or not Net.is_home(address))
+	found[k] = {address = old.address if keep else address, rooms = list, lan = Time.get_ticks_msec(), title = title}
+	if keep and old.rooms == list and old.title == title: return # список не дёргаем, чтобы не сбить нажатие
+	_rooms()
+	_lan_hint()
+
+func _lan_hint() -> void:
+	var a := []
+	for k in found: if found[k].lan > 0: a.append_array(found[k].rooms.filter(_room_ok))
+	ui.lan.visible = a.size() > 0 and not net.online()
+	if a.size() == 1: ui.lan.text = Lang.t("В вашей сети: %s") % str(a[0].name).left(24)
+	elif a.size(): ui.lan.text = Lang.t("Игр в вашей сети: %d") % a.size()
+
+## Список пришёл из сети, проверяем каждую строку
+func _room_ok(r: Variant) -> bool:
+	return r is Dictionary and r.has_all(["id", "name", "mode", "players", "max", "locked"]) and r.id is float and r.players is float and r.max is float and r.locked is bool
+
 func _rooms() -> void:
 	if listing: return
 	for c in ui.rooms.get_children(): c.queue_free()
 	var n := 0
 	for sid in found:
-		var address: String = found[sid][0]
-		for r in found[sid][1]:
-			if not r is Dictionary or not r.has_all(["id", "name", "mode", "players", "max", "locked"]): continue
+		var address: String = found[sid].address
+		if found[sid].lan > 0 and found[sid].rooms.is_empty():
+			var sv := button(ui.rooms, Lang.t("Сервер %s: комнат нет, создайте свою") % found[sid].title, func():
+				opt.server = address
+				ui.addr.text = address
+				_save())
+			sv.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+			sv.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			sv.add_theme_font_size_override("font_size", 16)
+		for r in found[sid].rooms:
+			if not _room_ok(r): continue
 			n += 1
 			var md: String = Data.MODES[r.mode].n if Data.MODES.has(r.mode) else "?"
 			var b := button(ui.rooms, Lang.t("%s, игроков %d из %d") % [str(r.name).left(28), r.players, r.max] + (", " + Lang.t("с паролем") if r.locked else "") + "\n" + ", ".join([Lang.t(md), Lang.t(str(r.get("map", "")).left(28)), Lang.t("с ботами" if r.get("bots", true) else "без ботов")]), func():
+				browsing = false
 				ui.net_s.text = "Подключаюсь..."
 				net.join(address, {room = int(r.id), player = opt.name, password = ui.pw.text}))
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
