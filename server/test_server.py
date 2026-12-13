@@ -123,9 +123,60 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_flood(self):
         p = await self.peer()
-        for _ in range(srv.RATE["guest"][0] + 5):
+        for _ in range(srv.RATE["guest"][0] * (srv.BURST + 1)):
             p.raw("D", b"x")
         self.assertTrue(await p.ended())
+
+    async def test_burst_after_stall(self):
+        """Три секунды ввода и голоса одним куском: так бывает, когда телефон терял сеть"""
+        host, guest, room = await self.pair()
+        guest.json(op="join", room=room)
+        await guest.get()
+        await host.get()
+        for _ in range(3 * 55):
+            guest.raw("D", b"x" * 100)
+        for _ in range(3 * 55):
+            await host.get()
+        guest.json(op="ping", t=1)
+        self.assertEqual((await guest.get())["op"], "pong")
+
+    async def test_everyone_talks(self):
+        """Секунда, в которой говорят все девять гостей: ведущий раздаёт каждый пакет каждому"""
+        host, guest, room = await self.pair()
+        guest.json(op="join", room=room)
+        gid = (await guest.get())["id"]
+        await host.get()
+
+        async def count():
+            return len([await guest.get() for _ in range(9 * 25 * 3)])
+        got = asyncio.create_task(count())
+        for _ in range(3):  # три секунды подряд
+            for i in range(9 * 25 * 9):
+                host.raw("D", struct.pack("<I", gid if i % 9 == 0 else 999999) + b"v" * 263)
+            await host.w.drain()
+            await asyncio.sleep(1)
+        self.assertEqual(await got, 9 * 25 * 3)
+        host.json(op="ping", t=1)
+        self.assertEqual((await host.get())["op"], "pong")
+
+    async def test_password_guessing(self):
+        _, guest, room = await self.pair(password="соль")
+        for _ in range(srv.TRIES):
+            guest.json(op="join", room=room, password="нет")
+            self.assertEqual((await guest.get())["op"], "error")
+        guest.json(op="join", room=room, password="соль")
+        self.assertEqual((await guest.get())["op"], "error")
+        self.s.misses.clear()
+        guest.json(op="join", room=room, password="соль")
+        self.assertEqual((await guest.get())["op"], "joined")
+
+    async def test_stop(self):
+        host, guest, room = await self.pair()
+        guest.json(op="join", room=room)
+        await guest.get()
+        self.s.stop()
+        self.assertEqual((await guest.get())["op"], "closed")
+        self.assertTrue(await guest.ended())
 
     async def test_room_info(self):
         _, guest, _ = await self.pair(map="Склад", bots=False)

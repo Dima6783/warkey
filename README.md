@@ -19,7 +19,7 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 | Папка | Что внутри |
 |---|---|
 | `warkey` | проект Godot |
-| `server` | общий сервер и [инструкция к нему](server/README.md) |
+| `server` | общий сервер, [инструкция](server/README.md) и [готовый архив 1.3.1](https://github.com/Dima6783/warkey/releases/tag/server-1.3.1) |
 | `servers` | каталог серверов: [как разместить свой](docs/WARKEY.md#разместить-сервер-в-каталоге) |
 | `site` | страница проекта со списком серверов и трейлером |
 | `docs` | [полная документация](docs/WARKEY.md), её же в PDF можно скачать в [релизах](https://github.com/Dima6783/warkey/releases) |

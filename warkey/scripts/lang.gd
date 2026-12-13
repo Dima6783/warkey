@@ -197,6 +197,7 @@ const T := {
 	"Вы уже в комнате": ["You are already in a room", "Zaten bir odadasın", "Ви вже в кімнаті"],
 	"Комната уже закрыта": ["The room is already closed", "Oda çoktan kapandı", "Кімнату вже закрито"],
 	"Комната заполнена": ["The room is full", "Oda dolu", "Кімната заповнена"],
+	"Сервер остановлен": ["The server was stopped", "Sunucu durduruldu", "Сервер зупинено"],
 	"Неверный пароль": ["Wrong password", "Yanlış şifre", "Неправильний пароль"],
 	"Слишком много данных, соединение закрыто": ["Too much data, connection closed", "Çok fazla veri, bağlantı kapatıldı", "Забагато даних, з'єднання закрито"],
 	"Такой карты на сервере нет": ["The server does not have this map", "Sunucuda böyle bir harita yok", "Такої карти на сервері немає"],

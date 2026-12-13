@@ -23,15 +23,21 @@ import logging
 import os
 import pathlib
 import secrets
+import signal
+import socket
 import struct
 import time
 
+VERSION = "1.3.1"
 PROTOCOL = 3
 MAX_FRAME = 64 * 1024
 MAX_PLAYERS = 10
 IDLE_SECONDS = 20
-# запас на секунду: ведущий рассылает снимки, обычный игрок шлёт только ввод
-RATE = {"host": (600, 2_000_000), "guest": (150, 60_000)}
+# кадров и байт в секунду. Ведущий раздаёт голос: 9 говорящих по 25 пакетов 9 слушателям, это 2025 кадров.
+# Обычный игрок шлёт ввод и свой голос
+RATE = {"host": (4000, 4_000_000), "guest": (150, 60_000)}
+BURST = 5  # за столько секунд копится запас: после обрыва мобильной сети данные приходят разом
+TRIES = 10  # неверных паролей с одного адреса за 10 минут
 BACKLOG = 512 * 1024  # отстающего клиента отключаем, чтобы он не съел память
 MODES = {"short", "full", "dm"}
 DISCOVERY_PORT = 7778
@@ -151,9 +157,9 @@ class Client:
         self.ip = (writer.get_extra_info("peername") or ("?",))[0]
         self.name = "Игрок"
         self.room = None
-        self.window = time.monotonic()
-        self.frames = 0
-        self.bytes = 0
+        self.seen = time.monotonic()
+        self.role = None
+        self.frames = self.bytes = 0  # сколько ещё можно прислать
 
     def send(self, kind, data):
         if self.writer.is_closing():
@@ -168,14 +174,14 @@ class Client:
         self.send("J", json.dumps(message, ensure_ascii=False).encode())
 
     def over_limit(self, size):
-        now = time.monotonic()
-        if now - self.window >= 1:
-            self.window, self.frames, self.bytes = now, 0, 0
-        self.frames += 1
-        self.bytes += size
         role = "host" if self.room and self.room.host is self else "guest"
         frames, volume = RATE[role]
-        return self.frames > frames or self.bytes > volume
+        now = time.monotonic()
+        past = BURST if role != self.role else now - self.seen  # новая роль: полный запас
+        self.seen, self.role = now, role
+        self.frames = min(frames * BURST, self.frames + frames * past) - 1
+        self.bytes = min(volume * BURST, self.bytes + volume * past) - size
+        return self.frames < 0 or self.bytes < 0
 
 
 class Room:
@@ -202,6 +208,7 @@ class Server:
         self.allow_upload = allow_upload
         self.upload_password = upload_password
         self.uploads = {}
+        self.misses = {}  # адрес -> когда ошибались с паролем комнаты
         self.clients = {}
         self.rooms = {}
         self.max_rooms = max_rooms
@@ -272,7 +279,7 @@ class Server:
         if op == "ping":
             client.json(op="pong", t=message.get("t") if isinstance(message.get("t"), (int, float)) else 0)
         elif op == "list":
-            client.json(op="list", protocol=PROTOCOL, sid=self.sid, name=self.name, rooms=[r.info() for r in self.rooms.values()])
+            client.json(op="list", protocol=PROTOCOL, version=VERSION, sid=self.sid, name=self.name, rooms=[r.info() for r in self.rooms.values()])
         elif op in ("create", "join"):
             if message.get("protocol") != PROTOCOL:
                 client.json(op="error", text="Версия игры не подходит этому серверу")
@@ -354,7 +361,7 @@ class Server:
             client.json(op="error", text="Комната уже закрыта")
         elif len(room.members) >= MAX_PLAYERS:
             client.json(op="error", text="Комната заполнена")
-        elif room.password and not hmac.compare_digest(room.password.encode(), clean(message.get("password"), 32, "").encode()):
+        elif room.password and not self.password_ok(client, room, message):
             client.json(op="error", text="Неверный пароль")
         else:
             room.members[client.id] = client
@@ -362,6 +369,26 @@ class Server:
             client.json(op="joined", room=room.id, id=client.id, mode=room.mode)
             room.host.json(op="peer_join", id=client.id, name=client.name)
             log.info("клиент %s вошёл в комнату %s", client.id, room.id)
+
+    def password_ok(self, client, room, message):
+        """После TRIES ошибок адрес ждёт: иначе пароль можно подобрать."""
+        now = time.monotonic()
+        recent = [t for t in self.misses.get(client.ip, []) if now - t < 600]
+        ok = len(recent) < TRIES and hmac.compare_digest(room.password.encode(), clean(message.get("password"), 32, "").encode())
+        if not ok:
+            if len(self.misses) > 10000:
+                self.misses.clear()
+            self.misses[client.ip] = (recent + [now])[-TRIES:]
+        return ok
+
+    def stop(self):
+        """Сервер останавливают: предупреждаем всех в комнатах."""
+        for client in list(self.clients.values()):
+            if client.room:
+                client.room = None
+                client.json(op="closed", text="Сервер остановлен")
+            client.writer.close()
+        self.rooms.clear()
 
     def leave(self, client):
         room, client.room = client.room, None
@@ -396,6 +423,27 @@ class Discovery(asyncio.DatagramProtocol):
         self.transport.sendto(json.dumps(answer, ensure_ascii=False).encode(), addr)
 
 
+def addresses():
+    """Адреса этого компьютера в домашней сети. Ничего не отправляет: система только выбирает, откуда отправляла бы."""
+    found = []
+    for target in ("192.168.0.1", "10.255.255.255", "1.1.1.1"):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            try:
+                s.connect((target, 1))
+                found.append(s.getsockname()[0])
+            except OSError:
+                pass
+    return list(dict.fromkeys(found))
+
+
+async def report(server):
+    """Раз в час, если кто-то играет, пишет в журнал, сколько людей."""
+    while True:
+        await asyncio.sleep(3600)
+        if server.rooms:
+            log.info("комнат: %s, игроков: %s", len(server.rooms), sum(len(r.members) for r in server.rooms.values()))
+
+
 async def main():
     here = pathlib.Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description="Сервер WARKEY")
@@ -403,6 +451,7 @@ async def main():
     parser.add_argument("--host", help="адрес, на котором слушать")
     parser.add_argument("--port", type=int)
     parser.add_argument("--max-rooms", type=int)
+    parser.add_argument("--version", action="version", version=f"WARKEY server {VERSION}, протокол {PROTOCOL}")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
     try:
@@ -415,16 +464,35 @@ async def main():
     maps = MapStore(here / config["maps_dir"], config["max_maps"])
     server = Server(config["max_rooms"], config["max_per_ip"], config["name"], maps,
                     config["allow_upload"], config["upload_password"])
-    listener = await asyncio.start_server(server.handle, config["host"], config["port"])
-    log.info("Сервер «%s» слушает %s:%s, карт: %s. Остановить: Ctrl+C", config["name"], config["host"], config["port"], len(maps.maps))
+    try:
+        listener = await asyncio.start_server(server.handle, config["host"], config["port"])
+    except OSError as problem:
+        raise SystemExit(f"Порт {config['port']} открыть не удалось, возможно, сервер уже запущен: {problem}")
+    log.info("WARKEY %s. Сервер «%s» слушает %s:%s, карт: %s. Остановить: Ctrl+C", VERSION, config["name"], config["host"], config["port"], len(maps.maps))
+    if config["host"] in ("0.0.0.0", "::"):
+        for ip in addresses():
+            log.info("Адрес для игроков в вашей сети: %s:%s", ip, config["port"])
     if config["discovery"]:
         try:
             await asyncio.get_running_loop().create_datagram_endpoint(
                 lambda: Discovery(server, config["port"]), local_addr=(config["host"], DISCOVERY_PORT))
         except OSError:
             log.warning("порт %s занят: поиск в локальной сети не работает", DISCOVERY_PORT)
-    async with listener:
-        await listener.serve_forever()
+    end = asyncio.Event()
+    for name in ("SIGINT", "SIGTERM"):
+        try:
+            asyncio.get_running_loop().add_signal_handler(getattr(signal, name), end.set)
+        except (NotImplementedError, AttributeError):
+            pass  # в Windows Ctrl+C прерывает ожидание ниже
+    log_task = asyncio.create_task(report(server))
+    try:
+        await end.wait()
+    finally:
+        log_task.cancel()
+        listener.close()
+        server.stop()
+        await asyncio.sleep(.2)  # даём прощанию уйти
+        log.info("Сервер остановлен")
 
 
 if __name__ == "__main__":
