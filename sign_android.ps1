@@ -61,7 +61,7 @@ try {
     if ($From) { # копия рядом с остальными файлами выпуска
         $out = Join-Path $root "release\v$Version"
         New-Item -ItemType Directory -Force $out | Out-Null
-        Copy-Item -LiteralPath $apk (Join-Path $out "WARKEY-$Version-Android.apk") -Force
+        Copy-Item -LiteralPath $apk (Join-Path $out "Warkey-$Version-android.apk") -Force
     } else {
         & python -B (Join-Path $root 'make_release.py') $Version
         if ($LASTEXITCODE) { throw 'Не удалось собрать папку выпуска' }

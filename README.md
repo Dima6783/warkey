@@ -14,7 +14,7 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 
 [Сайт игры](https://dima6783.github.io/warkey/) · [Все файлы](https://github.com/Dima6783/warkey/releases) · [Документация](docs/WARKEY.md)
 
-[Трейлер](https://github.com/Dima6783/warkey/releases/tag/trailer-1.1), 42 секунды. [Trailer in English](https://github.com/Dima6783/warkey/releases/tag/trailer-1.1).
+[Трейлер](https://github.com/Dima6783/warkey/releases/tag/trailer-1.3), 46 секунд. [Trailer in English](https://github.com/Dima6783/warkey/releases/tag/trailer-1.3).
 
 | Папка | Что внутри |
 |---|---|
