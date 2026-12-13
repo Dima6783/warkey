@@ -1,11 +1,13 @@
-Сервер WARKEY 1.4. Нужен Python 3.9 или новее, сторонних библиотек нет. Подходит для игры от 1.1 до 1.4.
+Сервер WARKEY 1.5 для игры 1.5. Нужен Python 3.9 или новее, сторонних библиотек нет.
+
+**Обновляйте сервер вместе с игрой.** Игра 1.5 не заходит на сервер 1.4, а игра 1.4 на сервер 1.5: карты с домами изменили протокол.
 
 ## Установка на Linux
 
 Нужен дистрибутив с systemd: Debian, Ubuntu, Fedora и другие.
 
 ```bash
-tar xzf Warkey-1.4-server-linux.tar.gz
+tar xzf Warkey-1.5-server-linux.tar.gz
 cd server
 sudo bash install.sh
 ```
@@ -23,8 +25,8 @@ sudo bash install.sh
 
 ## Windows
 
-Распакуйте `Warkey-1.4-server.zip` и запустите `start.bat`.
+Распакуйте `Warkey-1.5-server.zip` и запустите `start.bat`.
 
 ---
 
-WARKEY server 1.4. On Linux with systemd run `sudo bash install.sh`: it asks for the name, port, room limit and map upload password, then starts the service. Manage it with `warkey-server`. On Windows run `start.bat`. Works with game versions 1.1 to 1.4.
+WARKEY server 1.5 for game version 1.5. On Linux with systemd run `sudo bash install.sh`: it asks for the name, port, room limit and map upload password, then starts the service. Manage it with `warkey-server`. On Windows run `start.bat`. Update the game and the server together: older game versions need server 1.4.

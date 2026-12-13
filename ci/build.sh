@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${1:-1.4}"
+VERSION="${1:-1.5}"
 GODOT_VERSION="4.8-stable"
 CACHE="$PWD/.godot-ci"
 URL="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION"
@@ -36,6 +36,7 @@ echo "== Проверки"
 "$GODOT" --headless --path warkey --script res://tests/people.gd
 "$GODOT" --headless --path warkey --script res://tests/voice.gd
 "$GODOT" --headless --path warkey --script res://tests/room.gd
+"$GODOT" --headless --path warkey --script res://tests/house.gd
 timeout 600 "$GODOT" --headless --path warkey --script res://tests/sim.gd 2>&1 | tee "$CACHE/sim.log"
 if grep -qE "$BAD" "$CACHE/sim.log"; then echo "Проверка матчей не прошла"; exit 1; fi
 

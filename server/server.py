@@ -28,8 +28,8 @@ import socket
 import struct
 import time
 
-VERSION = "1.4"
-PROTOCOL = 3
+VERSION = "1.5"
+PROTOCOL = 4
 MAX_FRAME = 64 * 1024
 MAX_PLAYERS = 10
 IDLE_SECONDS = 20
@@ -43,7 +43,7 @@ MODES = {"short", "full", "dm"}
 DISCOVERY_PORT = 7778
 DISCOVERY_ASK = b"WARKEY??"
 MAP_SIDE = (16, 64)
-MAP_TILES = set(".#w123")
+MAP_TILES = set(".#w123rdotc")
 MAP_MARKS = set(".ABTD")
 UPLOADS_PER_HOUR = 20  # карт с одного адреса
 DEFAULTS = {

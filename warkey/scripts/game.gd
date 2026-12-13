@@ -96,7 +96,7 @@ func vacate(e: Fighter) -> void:
 func _drop_bomb(v: Fighter) -> void:
 	bomb.st = "drop"
 	bomb.who = null
-	bomb.p = Vector3(v.pos.x, grid.height(v.pos.x, v.pos.z), v.pos.z)
+	bomb.p = Vector3(v.pos.x, grid.height(v.pos.x, v.pos.z, v.pos.y), v.pos.z)
 
 func side(e: Fighter) -> int: ## 0 защита, 1 атака
 	return (1 - base if half else base) ^ e.sq
@@ -234,7 +234,7 @@ func start_round() -> void:
 			e.scan = randf() * .2
 			e.wait = randf() * 7.0
 			e.stage = 0
-			e.way = grid.ways[plan - 1][e.i % 2]
+			e.way = grid.ways[plan - 1][e.i % grid.ways[plan - 1].size()]
 			e.gk = ""
 			e.burst = 0
 			e.pause_t = 0.0
@@ -497,7 +497,7 @@ func cycle(e: Fighter, d: int) -> void:
 func drop_gun(e: Fighter) -> void:
 	if not e.weps[0]: return
 	drop_id += 1
-	drops.append({id = drop_id, w = e.weps[0], p = Vector3(e.pos.x, grid.height(e.pos.x, e.pos.z) + .05, e.pos.z), t = now, yaw = randf() * TAU})
+	drops.append({id = drop_id, w = e.weps[0], p = Vector3(e.pos.x, grid.height(e.pos.x, e.pos.z, e.pos.y) + .05, e.pos.z), t = now, yaw = randf() * TAU})
 	e.weps[0] = null
 
 func drop_near(e: Fighter) -> int:
@@ -723,16 +723,21 @@ func _nades(dt: float) -> void:
 		n.t -= dt
 		v.y -= 13.0 * dt
 		var bounced := false
-		if grid.height(p.x + v.x * dt, p.z) > p.y:
+		if grid.solid(p.x + v.x * dt, p.z, p.y):
 			v.x *= -.45
 			bounced = true
 		else: p.x += v.x * dt
-		if grid.height(p.x, p.z + v.z * dt) > p.y:
+		if grid.solid(p.x, p.z + v.z * dt, p.y):
 			v.z *= -.45
 			bounced = true
 		else: p.z += v.z * dt
-		p.y += v.y * dt
-		var g := grid.height(p.x, p.z) + .06
+		var roof := grid.over(floori(p.x / Grid.S), floori(p.z / Grid.S))
+		var g := grid.height(p.x, p.z, p.y) + .06
+		if p.y < roof and p.y + v.y * dt > roof - .06: # отскок от потолка
+			p.y = roof - .07
+			v.y *= -.3
+			bounced = true
+		else: p.y += v.y * dt
 		if p.y < g:
 			p.y = g
 			bounced = bounced or v.y < -1.5
@@ -762,8 +767,14 @@ func _explode(p: Vector3, by: Fighter, radius: float, dmg: float, k: String) -> 
 		hurt(e, maxi(1, roundi(dmg * pow(1.0 - l / radius, 1.2) * (.65 if e.armor > 0 else 1.0))), by, k, false)
 
 # ---------- движение ----------
+const TALL := 1.78 ## рост стоя
+const LOW := 1.25 ## рост в приседе
+
 func _move(e: Fighter, dir: Vector2, dt: float, jump: bool, slow: bool) -> void:
 	dir = dir.limit_length(1.0)
+	# под низким потолком, например в окне, встать нельзя
+	if not e.cr and e.pos.y + TALL > grid.min_lid(e.pos.x, e.pos.z, e.pos.y): e.cr = true
+	var tall := LOW if e.cr else TALL
 	var moving := dir.length() > .05
 	var sp: float = 5.2 * Data.WP[e.gun_id()].spd * (.42 if e.cr else (.5 if slow else 1.0)) * ((.5 if e.optic() else .7) if e.scoped else 1.0)
 	if e.on or moving:
@@ -775,14 +786,16 @@ func _move(e: Fighter, dir: Vector2, dt: float, jump: bool, slow: bool) -> void:
 		e.on = false
 	var top := e.pos.y + .34
 	var n := e.pos.x + e.vel.x * dt
-	if grid.max_h(n, e.pos.z) > top: e.vel.x = 0.0
+	if grid.max_h(n, e.pos.z, e.pos.y) > top or grid.min_lid(n, e.pos.z, e.pos.y) < e.pos.y + tall: e.vel.x = 0.0
 	else: e.pos.x = n
 	n = e.pos.z + e.vel.z * dt
-	if grid.max_h(e.pos.x, n) > top: e.vel.z = 0.0
+	if grid.max_h(e.pos.x, n, e.pos.y) > top or grid.min_lid(e.pos.x, n, e.pos.y) < e.pos.y + tall: e.vel.z = 0.0
 	else: e.pos.z = n
 	e.vel.y -= 18.0 * dt
+	var lid := grid.min_lid(e.pos.x, e.pos.z, e.pos.y)
+	var g := grid.max_h(e.pos.x, e.pos.z, e.pos.y)
+	if e.vel.y > 0.0 and e.pos.y + e.vel.y * dt + tall > lid: e.vel.y = 0.0 # головой в потолок
 	e.pos.y += e.vel.y * dt
-	var g := grid.max_h(e.pos.x, e.pos.z)
 	if e.pos.y <= g:
 		if e.vel.y < -5.0: fire("snd", ["land", e.pos, e.idx])
 		e.pos.y = g
@@ -795,7 +808,7 @@ func _move(e: Fighter, dir: Vector2, dt: float, jump: bool, slow: bool) -> void:
 		var l := d.length()
 		if l < .62 and l > .001:
 			d *= (.62 - l) * .5 / l
-			if grid.max_h(e.pos.x + d.x, e.pos.z + d.y) <= top:
+			if grid.max_h(e.pos.x + d.x, e.pos.z + d.y, e.pos.y) <= top and grid.min_lid(e.pos.x + d.x, e.pos.z + d.y, e.pos.y) >= e.pos.y + tall:
 				e.pos.x += d.x
 				e.pos.z += d.y
 	var v := e.speed()

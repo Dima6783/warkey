@@ -106,7 +106,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_bad_input(self):
         p = await self.peer()
-        for bad in (b"{", b"[]", b'{"op":"join","room":[],"protocol":3}', b'{"op":"create","mode":[],"name":5,"protocol":3}'):
+        for bad in (b"{", b"[]", b'{"op":"join","room":[],"protocol":4}', b'{"op":"create","mode":[],"name":5,"protocol":4}'):
             p.raw("J", bad)
         self.assertEqual((await p.get())["op"], "error")
         self.assertEqual((await p.get())["op"], "created")

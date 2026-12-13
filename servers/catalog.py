@@ -18,7 +18,7 @@ import struct
 import sys
 import time
 
-PROTOCOL = 3
+PROTOCOL = 4
 MAX_SERVERS = 60
 MAX_FRAME = 64 * 1024
 FILE = pathlib.Path(__file__).resolve().parent / "servers.json"

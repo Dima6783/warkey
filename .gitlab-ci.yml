@@ -12,7 +12,7 @@ build:
     - apt-get update -qq
     - DEBIAN_FRONTEND=noninteractive apt-get install -yqq --no-install-recommends ca-certificates curl unzip python3 fontconfig libgl1 nsis dpkg
   script:
-    - version=1.4
+    - version=1.5
     - if [ -n "${CI_COMMIT_TAG:-}" ]; then version="${CI_COMMIT_TAG#v}"; fi
     - bash ci/build.sh "$version"
   artifacts:

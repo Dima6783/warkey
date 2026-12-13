@@ -7,12 +7,15 @@ static var W := 44
 static var D := 36
 const S := 2.0
 const BR := .36
+const NO := 99.0 # над клеткой нет крыши
 const N8: Array[Vector2i] = [Vector2i(1,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(0,-1),Vector2i(1,1),Vector2i(1,-1),Vector2i(-1,1),Vector2i(-1,-1)]
 
 var map: MapData
 var h := PackedFloat32Array()
 var site := PackedByteArray()
 var crate := {}
+var lid := PackedFloat32Array() # низ потолка над клеткой, NO: открытое небо
+var roof := PackedFloat32Array() # верх крыши
 var cost := PackedFloat32Array()
 var fields := {}
 # подсказки ботам
@@ -33,12 +36,19 @@ func _init(m: MapData = null) -> void:
 	h.resize(W * D)
 	site.resize(W * D)
 	cost.resize(W * D)
+	lid.resize(W * D)
+	lid.fill(NO)
+	roof.resize(W * D)
 	for r in D:
 		for c in W:
 			var k := id(c, r)
 			var t := map.cells[k]
-			h[k] = [0.0, wall_h(c, r), 2.4][t] if t < 3 else (t - 2) * 1.1
-			if t > 2: crate[k] = true
+			# пол, здание, низкая стена, ящики, комната, дверь, окно, стол, шкаф
+			h[k] = [0.0, wall_h(c, r), 2.4, 1.1, 2.2, 3.3, 0.0, 0.0, 1.1, .8, 2.0][t]
+			if t > 2 and t < 6: crate[k] = true
+			if t in MapData.ROOFED:
+				lid[k] = 2.4 if t == 7 or t == 8 else 2.9
+				roof[k] = wall_h(c, r)
 			if map.marks[k] < 3 and t != 1 and t != 2: site[k] = map.marks[k]
 	for r in D:
 		for c in W:
@@ -62,7 +72,7 @@ func _routes() -> void:
 	for i in mini(24, walk.size()): roam.append(walk[int(hash2(i, 3.7) * walk.size())])
 	if map.id == "port": # маршруты главной карты подобраны вручную
 		hold = [[[30,7,32,16],[40,12,38,26],[29,11,32,17]],[[4,5,4,16],[13,12,9,17],[7,9,9,18]],[[21,8,23,20]]]
-		ways = [[Vector2i(31,18), Vector2i(38,21)], [Vector2i(15,18), Vector2i(5,22)]]
+		ways = [[Vector2i(31,18), Vector2i(38,21)], [Vector2i(15,18), Vector2i(5,22), Vector2i(18,10)]]
 		guard = [[[28,7],[32,16],[38,18]], [[15,6],[9,17],[4,17]]]
 		front = [[28,7], [15,6]]
 		return
@@ -178,11 +188,33 @@ func wall_h(c: int, r: int) -> float:
 func at(c: int, r: int) -> float:
 	return 9.0 if c < 0 or r < 0 or c >= W or r >= D else h[r * W + c]
 
-func height(x: float, z: float) -> float:
-	return at(floori(x / S), floori(z / S))
+## Нижний край потолка над клеткой
+func over(c: int, r: int) -> float:
+	return NO if c < 0 or r < 0 or c >= W or r >= D else lid[r * W + c]
 
-func max_h(x: float, z: float) -> float:
-	return maxf(maxf(height(x - BR, z - BR), height(x + BR, z - BR)), maxf(height(x - BR, z + BR), height(x + BR, z + BR)))
+## Опора под точкой на высоте y: в комнате это пол, а над потолком уже крыша
+func height(x: float, z: float, y := 0.0) -> float:
+	var c := floori(x / S)
+	var r := floori(z / S)
+	return roof[r * W + c] if y >= over(c, r) else at(c, r)
+
+func max_h(x: float, z: float, y := 0.0) -> float:
+	return maxf(maxf(height(x - BR, z - BR, y), height(x + BR, z - BR, y)), maxf(height(x - BR, z + BR, y), height(x + BR, z + BR, y)))
+
+## Потолок над бойцом, который стоит на высоте y
+func min_lid(x: float, z: float, y: float) -> float:
+	var o := NO
+	for a in [-BR, BR]:
+		for b in [-BR, BR]:
+			var l := over(floori((x + a) / S), floori((z + b) / S))
+			if y < l: o = minf(o, l)
+	return o
+
+## Твёрдо ли в этой точке
+func solid(x: float, z: float, y: float) -> bool:
+	var c := floori(x / S)
+	var r := floori(z / S)
+	return y < at(c, r) or (y >= over(c, r) and y < roof[r * W + c])
 
 func is_free(c: int, r: int) -> bool:
 	return c >= 0 and r >= 0 and c < W and r < D and h[r * W + c] == 0.0
@@ -227,6 +259,14 @@ func ray(o: Vector3, d: Vector3, mx: float) -> Dictionary:
 		var hh := at(c, r)
 		var te := minf(minf(tx, tz), mx)
 		if t > 0.0 and o.y + d.y * t < hh: return {t = t, n = n}
+		var l := over(c, r)
+		if l < NO:
+			var y0 := o.y + d.y * t
+			var y1 := o.y + d.y * te
+			var up := roof[r * W + c]
+			if t > 0.0 and y0 >= l and y0 < up: return {t = t, n = n}
+			if y0 < l and y1 >= l: return {t = maxf(t, (l - o.y) / d.y), n = Vector3.DOWN}
+			if y0 >= up and y1 < up: return {t = maxf(t, (up - o.y) / d.y), n = Vector3.UP}
 		if o.y + d.y * te < hh: return {t = maxf(t, (hh - o.y) / d.y) if d.y < 0 else t, n = Vector3.UP}
 		if te >= mx: break
 		if tx < tz:

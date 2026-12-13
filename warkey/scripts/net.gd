@@ -15,7 +15,7 @@ signal notice(text: String)
 signal seat_changed(idx: int) # место занял или покинул человек
 signal voice(who: int, data: PackedByteArray) # кто-то говорит
 
-const PROTOCOL := 3
+const PROTOCOL := 4
 const PORT := 7777
 const SNAP := 1.0 / 20
 const INPUT := 1.0 / 30

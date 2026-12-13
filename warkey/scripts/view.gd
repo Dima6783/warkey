@@ -467,7 +467,7 @@ func _fall(e: Fighter, b: Node3D, up: Node3D, legs: Array) -> void:
 	var drop := smoothstep(0.0, .45, t)
 	var fall := pow(smoothstep(.2, 1.0, t), 1.6)
 	var back := e.idx % 3 != 0
-	b.position.y = game.grid.height(e.pos.x, e.pos.z) + fall * .13
+	b.position.y = game.grid.height(e.pos.x, e.pos.z, e.pos.y) + fall * .13
 	b.rotation.x = fall * PI / 2 * (1.0 if back else -1.0)
 	b.rotation.z = fall * (.35 if e.idx % 2 else -.35)
 	var knee := drop * (1.0 - fall * .75)

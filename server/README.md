@@ -14,7 +14,7 @@ python server.py
 
 ## Обновление
 
-Остановите сервер (Ctrl+C), замените `server.py` новым и запустите снова. Настройки `server.json` и папка карт `maps` остаются как были. Игроки с версиями от 1.1 до 1.4 могут заходить на один сервер, если у них совпадает протокол.
+Остановите сервер (Ctrl+C), замените `server.py` новым и запустите снова. Настройки `server.json` и папка карт `maps` остаются как были. Сервер 1.5 работает с игрой 1.5. Игре 1.4 и старше нужен сервер 1.4: протокол другой.
 
 ## Настройки
 
@@ -40,7 +40,7 @@ python server.py
 ### Одной командой: Debian, Ubuntu, Fedora и другие с systemd
 
 ```bash
-tar xzf Warkey-1.4-server-linux.tar.gz
+tar xzf Warkey-1.5-server-linux.tar.gz
 cd server
 sudo bash install.sh
 ```

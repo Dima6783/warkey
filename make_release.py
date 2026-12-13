@@ -1,6 +1,6 @@
-"""Собирает папку выпуска: python make_release.py 1.4
+"""Собирает папку выпуска: python make_release.py 1.5
 
-Берёт готовые сборки из builds, складывает архивы в release/v1.4 и считает контрольные суммы.
+Берёт готовые сборки из builds, складывает архивы в release/v1.5 и считает контрольные суммы.
 Если есть makensis и dpkg-deb, собирает ещё установщик для Windows и пакет .deb для Linux.
 """
 import hashlib
@@ -116,7 +116,7 @@ def installers(out, base, version):
 
 
 def main():
-    version = sys.argv[1] if len(sys.argv) > 1 else "1.4"
+    version = sys.argv[1] if len(sys.argv) > 1 else "1.5"
     out = ROOT / "release" / ("v" + version)
     out.mkdir(parents=True, exist_ok=True)
     for old in out.iterdir():

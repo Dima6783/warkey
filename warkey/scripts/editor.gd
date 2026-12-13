@@ -13,6 +13,7 @@ const TOOLS := [["brush", "Кисть"], ["rect", "Область"], ["fill", "�
 const ITEMS := [
 	["Пол", 0, 0, "d9d3c4"], ["Здание", 0, 1, "2c5560"], ["Низкая стена", 0, 2, "8a9aa0"],
 	["Ящик", 0, 3, "c99a62"], ["Два ящика", 0, 4, "a8763f"], ["Три ящика", 0, 5, "7a5228"],
+	["Комната", 0, 6, "b9a284"], ["Дверной проём", 0, 7, "e6cfa6"], ["Окно", 0, 8, "7fb6c4"], ["Стол", 0, 9, "94603a"], ["Шкаф", 0, 10, "5f3d26"],
 	["Точка A", 1, 1, "ef5b36"], ["Точка B", 1, 2, "14808c"], ["Старт атаки", 1, 3, "ffb300"], ["Старт защиты", 1, 4, "4f9bff"],
 	["Убрать метку", 1, 0, "f6f2e9"],
 ]
@@ -268,7 +269,7 @@ func _paint() -> void:
 		for c in map.w:
 			var k := r * map.w + c
 			var col := Color(ITEMS[map.cells[k]][3])
-			if map.marks[k]: col = col.lerp(Color(ITEMS[5 + map.marks[k]][3]), .55)
+			if map.marks[k]: col = col.lerp(Color(ITEMS[10 + map.marks[k]][3]), .55)
 			im.set_pixel(c, r, col)
 	img = ImageTexture.create_from_image(im)
 	view.queue_redraw()
@@ -289,10 +290,10 @@ func _cell_set(c: int, r: int, layer: int, v: int) -> void:
 	var k := r * map.w + c
 	if layer == 0:
 		map.cells[k] = v
-		if v == 1 or v == 2: map.marks[k] = 0
+		if v in [1, 2, 8, 9, 10]: map.marks[k] = 0
 	else:
 		map.marks[k] = v
-		if v and map.cells[k] in [1, 2]: map.cells[k] = 0
+		if v and map.cells[k] in [1, 2, 8, 9, 10]: map.cells[k] = 0
 
 func _stroke(a: Vector2i, b: Vector2i) -> void:
 	var n := maxi(1, maxi(absi(b.x - a.x), absi(b.y - a.y)))

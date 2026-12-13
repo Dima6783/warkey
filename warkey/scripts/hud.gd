@@ -375,6 +375,9 @@ func _build_map() -> void:
 		for c in Grid.W:
 			var h := g.at(c, r)
 			var s := g.site[Grid.id(c, r)]
+			if g.over(c, r) < Grid.NO: # внутри дома: пол, окно, мебель
+				im.set_pixel(c, r, Color("a9b4b1") if h == 0.0 else (Color("7fb6c4") if h == 1.1 else Color("8a6a48")))
+				continue
 			im.set_pixel(c, r, Color(DEEP, .75) if h > 2 and not g.crate.has(Grid.id(c, r)) else (Color("b98b52") if h > 0 else (Color("e98f74") if s == 1 else (Color("6fb7bb") if s else Color("d9d3c4")))))
 	im.resize(Grid.W * 4, Grid.D * 4, Image.INTERPOLATE_NEAREST)
 	map_tex = ImageTexture.create_from_image(im)

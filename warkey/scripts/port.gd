@@ -8,6 +8,7 @@ class Geo:
 	var u := PackedVector2Array()
 	var c := PackedColorArray()
 	var ix := PackedInt32Array()
+	var lit := 0.0 ## больше нуля: свет комнаты записан прямо в цвет, лампы не нужны
 
 	## Грань коробки lo..hi. shade: яркость четырёх углов, tile: растянуть текстуру на всю грань
 	func face(d: Vector3, lo: Vector3, hi: Vector3, col: Color, shade := [1, 1, 1, 1], tile := 0.0) -> void:
@@ -19,6 +20,9 @@ class Geo:
 		elif d.y > 0: q = [Vector3(lo.x, hi.y, hi.z), hi, Vector3(hi.x, hi.y, lo.z), Vector3(lo.x, hi.y, lo.z)]
 		else: q = [lo, Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(lo.x, lo.y, hi.z)]
 		var b := v.size()
+		if lit > 0.0:
+			var k := lit * (1.0 if d.y > 0 else (.86 if d.y < 0 else (.92 if d.x != 0 else .8)))
+			col = Color(col.r * k, col.g * k, col.b * k)
 		for i in 4:
 			var p: Vector3 = q[i]
 			v.append(p)
@@ -32,6 +36,40 @@ class Geo:
 
 	func box(p: Vector3, s: Vector3, col: Color) -> void:
 		for d in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK]: face(d, p - s / 2, p + s / 2, col)
+
+	## Мебель занимает клетку почти целиком: укрытие выглядит так же, как работает
+	func table(a: Vector3, turn: bool, v: float) -> void:
+		var wood := Color("a8713f") if v < .5 else Color("c08a52")
+		var put := func(x: float, y: float, z: float, w: float, h: float, d: float, col: Color): box(a + (Vector3(z, y, x) if turn else Vector3(x, y, z)), Vector3(d, h, w) if turn else Vector3(w, h, d), col)
+		if v < .34: # диван
+			var cloth := Color("2f7f86") if v < .17 else Color("b9563c")
+			put.call(0.0, .22, .05, 1.9, .34, 1.75, cloth.darkened(.15))
+			put.call(0.0, .56, -.74, 1.9, .5, .36, cloth)
+			for s in [-1, 1]:
+				put.call(s * .84, .42, .05, .22, .34, 1.75, cloth)
+				put.call(s * .37, .44, .2, .7, .13, 1.3, cloth.lightened(.12))
+			return
+		put.call(0.0, .77, 0.0, 1.84, .06, 1.84, wood)
+		put.call(0.0, .38, 0.0, 1.5, .72, 1.5, wood.darkened(.3))
+		for x in [-.84, .84]:
+			for z in [-.84, .84]: put.call(x, .37, z, .1, .74, .1, wood.darkened(.12))
+		if v < .67: # стол с бумагами и ящиком
+			put.call(.45, .81, .2, .42, .02, .56, Color("f3ecde"))
+			put.call(-.5, .87, -.35, .5, .14, .36, Color("3a5a60"))
+		else: # обеденный: тарелки и кружка
+			for s in [-1, 1]: put.call(s * .5, .815, 0.0, .34, .03, .34, Color("f3ecde"))
+			put.call(0.0, .87, .45, .12, .14, .12, Color("e0603f"))
+
+	func shelf(a: Vector3, turn: bool, v: float) -> void:
+		var wood := Color("8a5a34") if v < .5 else Color("d8cdb8")
+		var put := func(x: float, y: float, z: float, w: float, h: float, d: float, col: Color): box(a + (Vector3(z, y, x) if turn else Vector3(x, y, z)), Vector3(d, h, w) if turn else Vector3(w, h, d), col)
+		put.call(0.0, 1.0, 0.0, 1.92, 1.92, 1.84, wood)
+		put.call(0.0, 1.97, 0.0, 1.98, .06, 1.96, wood.darkened(.25))
+		put.call(0.0, .05, 0.0, 1.96, .1, 1.94, wood.darkened(.35))
+		for s in [-1, 1]: # дверцы с двух сторон
+			for q in [-1, 1]:
+				put.call(q * .47, 1.02, s * .93, .86, 1.72, .05, wood.lightened(.1))
+				put.call(q * .1, 1.05, s * .97, .05, .24, .05, Color("23454d"))
 
 	func build(tex: Texture2D) -> MeshInstance3D:
 		var a := []
@@ -47,6 +85,7 @@ class Geo:
 		mt.vertex_color_use_as_albedo = true
 		mt.vertex_color_is_srgb = true
 		mt.roughness = .95
+		if lit > 0.0: mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mt.albedo_texture = tex
 		mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		m.surface_set_material(0, mt)
@@ -141,6 +180,10 @@ func _map(g: Grid) -> void:
 	var flo := Geo.new()
 	var crt := Geo.new()
 	var dec := Geo.new()
+	var glow := Geo.new()
+	var room := [Geo.new(), Geo.new(), Geo.new()] # стены, пол и мебель внутри домов
+	for x in room: x.lit = [1.0, .93, .88, .62][g.map.theme]
+	glow.lit = 1.0
 	var white := Color("f3ecde")
 	var dark := Color("23454d")
 	var coral := Color("e0603f")
@@ -151,11 +194,12 @@ func _map(g: Grid) -> void:
 			var h := g.h[k]
 			var lo := Vector3(c * 2, 0, r * 2)
 			var hi := lo + Vector3(2, 0, 2)
-			if h == 0.0 or g.crate.has(k):
+			var indoor := g.lid[k] < Grid.NO
+			if not indoor and (h == 0.0 or g.crate.has(k)):
 				var ao := func(a: int, b: int) -> float:
 					var n := 0.0
 					for o in [[0, 0], [-1, 0], [0, -1], [-1, -1]]:
-						var q := g.at(a + o[0], b + o[1])
+						var q := g.at(a + o[0], b + o[1]) if g.over(a + o[0], b + o[1]) == Grid.NO else 4.0
 						n += 1.0 if q > 3 else (.6 if q > 0 else 0.0)
 					return 1.0 - n * .11
 				flo.face(Vector3.UP, lo, hi, Color("dcd2c0"), [ao.call(c, r + 1), ao.call(c + 1, r + 1), ao.call(c + 1, r), ao.call(c, r)])
@@ -171,14 +215,22 @@ func _map(g: Grid) -> void:
 			if c > 26 and r < 24: col = Color("f0a68c") if z < .5 else Color("f7e3cf")
 			elif c < 15 and r < 24: col = Color("8cc7c6") if z < .5 else Color("eef0e6")
 			else: col = Color("f2cf8c") if z < .35 else (Color("f7efe0") if z < .7 else Color("e9b9a2"))
-			wall.face(Vector3.UP, lo, Vector3(hi.x, h, hi.z), white)
+			if indoor:
+				h = g.roof[k]
+				_house(g, c, r, wall, room, dec, glow, col)
+			else: wall.face(Vector3.UP, lo, Vector3(hi.x, h, hi.z), white)
 			for d in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 				var nc := c + int(d.x)
 				var nr := r + int(d.z)
 				var out := nc < 0 or nr < 0 or nc >= Grid.W or nr >= Grid.D
 				var nh := -2.0 if out else (0.0 if g.crate.has(Grid.id(nc, nr)) else g.at(nc, nr))
+				var lid := g.over(nc, nr)
+				if lid < Grid.NO:
+					nh = g.roof[Grid.id(nc, nr)]
+					if not indoor: _side(g, wall, room[0], c, r, d, 0.0, h, col)
 				if nh >= h: continue
-				if nh <= 0.0:
+				if indoor or lid < Grid.NO: pass
+				elif nh <= 0.0:
 					wall.face(d, Vector3(lo.x, nh, lo.z), Vector3(hi.x, 1, hi.z), dark.lerp(col, .45), [.62, .62, 1, 1])
 					wall.face(d, Vector3(lo.x, 1, lo.z), Vector3(hi.x, h, hi.z), col)
 				else: wall.face(d, Vector3(lo.x, nh, lo.z), Vector3(hi.x, h, hi.z), col)
@@ -187,13 +239,12 @@ func _map(g: Grid) -> void:
 				var deep := Vector3(absf(d.x), 0, absf(d.z))
 				var put := func(off: float, y: float, w: float, th: float, tall: float, cc: Color, away := 0.0): dec.box(m + side * off + Vector3(0, y, 0) + d * away, side * w + deep * th + Vector3(0, tall, 0), cc)
 				put.call(0.0, h + .08, 2.2, .36, .28, white)
-				if nh != 0.0 or h < 3.0: continue
+				if nh != 0.0 or h < 3.0 or indoor: continue
 				var v := Grid.hash2(c * 3 + d.x, r * 5 + d.z)
 				var sh := coral if fmod(v * 100.0, 1.0) < .5 else teal
 				var turn := Basis.looking_at(-d)
 				if props.size():
 					if v < .22: _prop("window", Transform3D(turn.scaled_local(Vector3.ONE * 1.4), m + Vector3(0, 2.45, 0)))
-					elif v < .32: _prop("door", Transform3D(turn.scaled_local(Vector3(2.3, 2.3, 2.3)), m), sh)
 					elif v < .38: put.call(.6, h / 2, .14, .2, h, Color("b9c4c0"))
 					elif v < .44: _prop("lamp", Transform3D(turn, m + Vector3(0, 3.3, 0)))
 				elif v < .2: # окно
@@ -201,18 +252,18 @@ func _map(g: Grid) -> void:
 					put.call(-.72, 3.2, .44, .16, 1.4, sh)
 					put.call(.72, 3.2, .44, .16, 1.4, sh)
 					put.call(0.0, 2.48, 1.3, .26, .1, white)
-				elif v < .3: # дверь с навесом
-					put.call(0.0, 1.1, 1.2, .1, 2.2, sh)
-					put.call(0.0, 2.26, 1.5, .16, .14, white)
-					for i in 4: put.call(i * .5 - .75, 2.75, .5, .9, .08, white if i % 2 else sh, .4)
 				elif v < .36: put.call(.6, h / 2, .14, .2, h, Color("b9c4c0")) # труба
 				elif v < .42: # фонарь
 					put.call(0.0, 3.6, .2, .3, .36, Color("ffe6a0"))
 					put.call(0.0, 3.84, .36, .46, .08, dark)
 	_mark(g, dec, 1, "A", Color("d9482a"))
 	_mark(g, dec, 2, "B", Color("137a84"))
-	for x in [[wall, t_wall], [flo, t_floor], [crt, t_wood], [dec, null]]:
+	for x in [[wall, t_wall], [flo, t_floor], [crt, t_wood], [dec, null], [room[0], t_wall], [room[1], t_floor], [room[2], null]]:
 		if x[0].v.size(): add_child(x[0].build(x[1]))
+	if glow.v.size():
+		var lamp := glow.build(null)
+		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lamp)
 	_yard()
 	_place()
 
@@ -223,6 +274,66 @@ var _put := {}
 func _prop(k: String, t: Transform3D, col := Color.WHITE) -> void:
 	if not _put.has(k): _put[k] = []
 	_put[k].append([t, col])
+
+# ---------- дома, в которые можно войти ----------
+const INSIDE := Color("ddd0b8")
+const PANEL := Color("9c8467")
+
+func _house(g: Grid, c: int, r: int, wall: Geo, room: Array, dec: Geo, glow: Geo, col: Color) -> void:
+	var k := Grid.id(c, r)
+	var t := g.map.cells[k]
+	var lo := Vector3(c * 2, 0, r * 2)
+	var mid := lo + Vector3(1, 0, 1)
+	var l := g.lid[k]
+	var top := g.roof[k]
+	var v := Grid.hash2(c * 7 + 1, r * 3 + 8)
+	room[1].face(Vector3.UP, lo, lo + Vector3(2, 0, 2), Color("c49a6c"))
+	wall.face(Vector3.UP, lo, lo + Vector3(2, top, 2), Color("f3ecde"))
+	room[0].face(Vector3.DOWN, Vector3(lo.x, l, lo.z), lo + Vector3(2, top, 2), Color("efe6d6"))
+	var side_x := g.at(c - 1, r) > 4.0 or g.at(c + 1, r) > 4.0 # стена слева или справа: мебель встаёт вдоль неё
+	if t == 8: room[0].face(Vector3.UP, lo, lo + Vector3(2, 1.1, 2), Color("f3ecde"))
+	elif t == 9: room[2].table(mid, side_x, v)
+	elif t == 10: room[2].shelf(mid, side_x, v)
+	elif t == 6 and (c + r * 2) % 5 == 0: # светильник
+		dec.box(mid + Vector3(0, l - .05, 0), Vector3(.8, .1, .34), Color("23454d"))
+		glow.box(mid + Vector3(0, l - .12, 0), Vector3(.7, .05, .26), Color("fff0c4"))
+	for d in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+		var nc := c + int(d.x)
+		var nr := r + int(d.z)
+		var next := g.over(nc, nr)
+		var out := next == Grid.NO and g.at(nc, nr) < 4.0 # соседняя клетка: улица
+		# перемычка и подоконник
+		_side(g, wall, room[0], c, r, d, l, top, col)
+		if t == 8: _side(g, wall, room[0], c, r, d, 0.0, 1.1, col)
+		if not out or t < 7 or t > 8: continue
+		var m: Vector3 = mid + d * 1.0
+		var s := Vector3(absf(d.z), 0, absf(d.x))
+		var deep := Vector3(absf(d.x), 0, absf(d.z))
+		var trim := Color("e0603f") if v < .5 else Color("2b8c93")
+		for q in [-1, 1]:
+			if t == 7: dec.box(m + s * q * .94 + Vector3(0, 1.2, 0), s * .14 + deep * .2 + Vector3(0, 2.4, 0), trim)
+			else: dec.box(m + s * q * 1.2 + d * .04 + Vector3(0, 1.75, 0), s * .42 + deep * .08 + Vector3(0, 1.4, 0), trim)
+		if t == 7:
+			dec.box(m + Vector3(0, 2.46, 0), s * 2.1 + deep * .24 + Vector3(0, .14, 0), Color("f3ecde"))
+			for i in 4: dec.box(m + s * (i * .55 - .825) + d * .45 + Vector3(0, 2.85, 0), s * .55 + deep * .9 + Vector3(0, .07, 0), Color("f3ecde") if i % 2 else trim)
+		else: dec.box(m + Vector3(0, 1.08, 0), s * 2.1 + deep * .3 + Vector3(0, .08, 0), Color("f3ecde"))
+
+## Боковая грань от y0 до y1 без тех частей, которые закрывает сосед
+func _side(g: Grid, wall: Geo, inner: Geo, c: int, r: int, d: Vector3, y0: float, y1: float, col: Color) -> void:
+	var nc := c + int(d.x)
+	var nr := r + int(d.z)
+	var lid := g.over(nc, nr)
+	var h := 0.0 if g.crate.has(Grid.id(nc, nr)) or g.map.cells[Grid.id(nc, nr)] in [9, 10] else g.at(nc, nr)
+	var parts := [[maxf(y0, h), minf(y1, lid), lid < Grid.NO]]
+	if lid < Grid.NO: parts.append([maxf(y0, g.roof[Grid.id(nc, nr)]), y1, false])
+	for p in parts:
+		var a: float = p[0]
+		if p[1] - a < .01: continue
+		var cuts := [a, 1.0, p[1]] if a < .99 and p[1] > 1.01 else [a, p[1]]
+		for i in cuts.size() - 1:
+			var low: bool = cuts[i + 1] <= 1.01
+			var tone := (PANEL if low else INSIDE) if p[2] else (Color("23454d").lerp(col, .45) if low else col)
+			(inner if p[2] else wall).face(d, Vector3(c * 2, cuts[i], r * 2), Vector3(c * 2 + 2, cuts[i + 1], r * 2 + 2), tone, [.62, .62, 1, 1] if low and not p[2] else ([.8, .8, 1, 1] if cuts[i] < .01 else [1, 1, 1, 1]))
 
 ## Груз на клетке высотой в n ящиков. Занимает её целиком: укрытие выглядит так же, как работает
 func _cargo(c: int, r: int, n: int) -> bool:
