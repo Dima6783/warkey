@@ -1,21 +1,30 @@
-Обновлённый сервер WARKEY для игры 1.3. Нужен Python 3.9 или новее, сторонних библиотек нет.
+Сервер WARKEY 1.4. Нужен Python 3.9 или новее, сторонних библиотек нет. Подходит для игры от 1.1 до 1.4.
 
-## Что исправлено
+## Установка на Linux
 
-- Когда в комнате одновременно говорили трое и больше, сервер мог принять голос за лишнюю нагрузку и закрыть комнату. Теперь хватает запаса на всех десятерых.
-- Если телефон на несколько секунд терял сеть, сервер мог отключить игрока при возвращении. Теперь у каждого есть запас на такой случай.
-- Пароль комнаты нельзя подобрать: после 10 ошибок адрес ждёт 10 минут.
-- При остановке сервера игроки видят причину, а не обрыв связи.
+Нужен дистрибутив с systemd: Debian, Ubuntu, Fedora и другие.
 
-## Что удобнее
+```bash
+tar xzf Warkey-1.4-server-linux.tar.gz
+cd server
+sudo bash install.sh
+```
 
-- В Windows сервер запускается двойным щелчком по `start.bat`.
-- Сервер сам показывает адрес для игроков в домашней сети.
+Скрипт спросит имя, порт, число комнат и пароль для загрузки карт, включит автозапуск и предложит открыть порт в брандмауэре. Потом:
 
-## Как обновить
+- `warkey-server status`: работает ли сервер и по какому адресу
+- `sudo warkey-server config`: изменить настройки
+- `warkey-server log`: журнал
+- `sudo warkey-server restart`, `stop`, `start`, `remove`
 
-Остановите сервер, замените `server.py` и запустите снова. Настройки и карты сохраняются. Обновлять игру не нужно.
+Чтобы обновить сервер, распакуйте новый архив и снова запустите `install.sh`. Настройки и карты сохраняются.
+
+Если сервер уже стоит вручную в `/opt/warkey`, перенесите свои настройки: запустите `sudo warkey-server config` после установки. Карты остаются в `/var/lib/warkey`.
+
+## Windows
+
+Распакуйте `Warkey-1.4-server.zip` и запустите `start.bat`.
 
 ---
 
-Updated WARKEY server: no more room shutdowns when several players talk at once, tolerance for short mobile network drops, room password guessing protection, `start.bat` for Windows. Replace `server.py` and restart; settings and maps are kept.
+WARKEY server 1.4. On Linux with systemd run `sudo bash install.sh`: it asks for the name, port, room limit and map upload password, then starts the service. Manage it with `warkey-server`. On Windows run `start.bat`. Works with game versions 1.1 to 1.4.

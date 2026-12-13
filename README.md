@@ -19,7 +19,7 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 | Папка | Что внутри |
 |---|---|
 | `warkey` | проект Godot |
-| `server` | общий сервер, [инструкция](server/README.md) и [готовый архив 1.3.1](https://github.com/Dima6783/warkey/releases/tag/server-1.3.1) |
+| `server` | общий сервер, [инструкция](server/README.md) и [готовый архив 1.4](https://github.com/Dima6783/warkey/releases/tag/server-1.4). На Linux ставится командой `sudo bash install.sh` |
 | `servers` | каталог серверов: [как разместить свой](docs/WARKEY.md#разместить-сервер-в-каталоге) |
 | `site` | страница проекта со списком серверов и трейлером |
 | `docs` | [полная документация](docs/WARKEY.md), её же в PDF можно скачать в [релизах](https://github.com/Dima6783/warkey/releases) |
@@ -29,16 +29,17 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 
 ## Запустить игру
 
-- Windows: распакуйте архив и запустите `Warkey.exe`
-- Linux: распакуйте архив, `chmod +x Warkey.x86_64`, затем `./Warkey.x86_64`
-- Android 7 и новее: откройте `Warkey.apk`
+- Windows: запустите установщик `windows-setup.exe`. Права администратора не нужны. Без установки: распакуйте `windows.zip` и запустите `Warkey.exe`
+- Debian, Ubuntu, Mint: `sudo apt install ./Warkey-1.4-linux.deb`, игра появится в меню программ
+- Другой Linux: распакуйте `linux.tar.gz`, `chmod +x Warkey.x86_64`, затем `./Warkey.x86_64`
+- Android 7 и новее: откройте файл `.apk`
 - Из исходников: откройте папку `warkey` в Godot 4.8 и нажмите F5
 
 ## С ботами и без ботов
 
 В меню у строки «Боты» выберите силу ботов или «Без ботов». Без ботов матч начинается, когда в обеих командах есть люди. До этого идёт тренировка: можно бесплатно брать оружие и ходить по карте.
 
-В сетевой комнате ботов по умолчанию нет. Включить их можно в строке «Боты в комнате».
+Когда вы создаёте сетевую комнату, перед боем открывается окно «Новая комната». В нём выбирают режим, карту, сторону, пароль и ботов: без ботов, новички, обычные или опытные. Боты занимают свободные места и уступают их людям.
 
 ## Игра по сети
 

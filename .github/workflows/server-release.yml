@@ -32,5 +32,7 @@ jobs:
           mkdir -p out pack && cp -r server pack/ && chmod +x pack/server/install.sh && cp LICENSE pack/server/
           rm -rf pack/server/maps pack/server/__pycache__
           (cd pack && zip -qr "../out/Warkey-$version-server.zip" server)
+          rm pack/server/start.bat && tar czf "out/Warkey-$version-server-linux.tar.gz" -C pack server
+          bash ci/test_server_install.sh "out/Warkey-$version-server-linux.tar.gz"
           (cd out && sha256sum * > SHA256.txt)
           gh release create "$GITHUB_REF_NAME" out/* --latest=false --title "WARKEY: сервер $version" --notes-file .github/server-release.md
