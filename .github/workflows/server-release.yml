@@ -21,9 +21,9 @@ jobs:
       - name: Docker
         run: |
           docker build -q -t warkey server
-          docker run -d --name w warkey && sleep 3
-          docker logs w 2>&1 | tee log && grep -q 7777 log
-          docker stop w
+          docker run -d --name warkey-check warkey && sleep 3
+          docker logs warkey-check 2>&1 | tee log && grep -q 7777 log
+          docker stop warkey-check
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
