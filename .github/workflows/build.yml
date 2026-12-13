@@ -68,7 +68,8 @@ jobs:
           Start-Process "$dir\Uninstall.exe" "/S _?=$dir" -Wait
           if ((Test-Path "$dir\Warkey.exe") -or (Test-Path $key)) { throw 'not removed' }
 
-  release:    if: github.ref_type == 'tag'
+  release:
+    if: github.ref_type == 'tag'
     needs: [build, windows-setup]
     runs-on: ubuntu-24.04
     permissions:
