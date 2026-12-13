@@ -1,0 +1,65 @@
+# Собирает APK без подписи и кладёт его в ветку apk-unsigned.
+# Ключ подписи есть только у владельца проекта, в GitHub его нет:
+# скачайте файл из ветки и подпишите: sign_android.ps1 -From <файл>
+name: android
+
+on:
+  push:
+    tags: ["android-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build
+        run: |
+          set -euo pipefail
+          V=4.8-stable
+          URL="https://github.com/godotengine/godot/releases/download/$V"
+          mkdir -p "$HOME/g" && cd "$HOME/g"
+          for f in SHA512-SUMS.txt "Godot_v${V}_linux.x86_64.zip" "Godot_v${V}_export_templates.tpz"; do curl -fsSL --retry 3 -O "$URL/$f"; done
+          grep -F -e "  Godot_v${V}_linux.x86_64.zip" -e "  Godot_v${V}_export_templates.tpz" SHA512-SUMS.txt | sha512sum -c -
+          unzip -oq "Godot_v${V}_linux.x86_64.zip"
+          T="$HOME/.local/share/godot/export_templates/${V/-/.}"
+          mkdir -p "$T" "$HOME/.config/godot"
+          unzip -ojq "Godot_v${V}_export_templates.tpz" templates/version.txt templates/android_release.apk templates/android_debug.apk -d "$T"
+          cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          cd "$GITHUB_WORKSPACE"
+          python3 - <<'EOF'
+          import re
+          p = "warkey/export_presets.cfg"
+          s = open(p, encoding="utf-8").read()
+          s = re.sub(r"(?m)^package/signed=.*\n", "", s).replace("[preset.2.options]\n", "[preset.2.options]\npackage/signed=false\n")
+          assert "package/signed=false" in s
+          open(p, "w", encoding="utf-8").write(s)
+          EOF
+          G="$HOME/g/Godot_v${V}_linux.x86_64"
+          mkdir -p builds/android
+          "$G" --headless --path warkey --import
+          "$G" --headless --path warkey --export-release Android
+          ls -l builds/android
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -c -P 16 4 builds/android/Warkey.apk
+          "$BT/aapt2" dump badging builds/android/Warkey.apk | head -4
+      - name: Upload
+        run: |
+          mkdir up && cp builds/android/Warkey.apk up/Warkey-unsigned.apk && cd up
+          sha256sum Warkey-unsigned.apk | tee SHA256.txt
+          git init -q -b apk-unsigned
+          git add . && git -c user.name=LMC -c user.email=noreply@warkey.invalid commit -qm "APK без подписи, $GITHUB_REF_NAME"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" apk-unsigned

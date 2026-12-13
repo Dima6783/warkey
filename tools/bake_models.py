@@ -225,7 +225,7 @@ def human(src, name, colors, skip=(), grip=("Idle_Gun", "Punch_Left")):
     B["torso"] = bind(frame(hip), (np.clip(SHOULDER_X / abs(sh[0]), .85 * k, 1.15 * k), SHOULDER_Y / (sh[1] - hip[1]), k))
     for i, s in ((0, ".R"), (1, ".L")):
         a, b, c = at("UpperArm" + s), at("LowerArm" + s), at("Wrist" + s)
-        palm = c + (at("Middle1" + s) - c) * .8
+        palm = c + (c - b) / np.linalg.norm(c - b) * .085  # середина кулака: сюда ложится рукоять
         B[f"arm{i}"] = bind(frame(a, b), (k, ARM / np.linalg.norm(b - a), k))
         B[f"fore{i}"] = bind(frame(b, palm), (k, ARM / np.linalg.norm(palm - b), k))
         B[f"hand{i}"] = bind(frame(palm, palm + (palm - b)), (k, k, k))
@@ -280,7 +280,7 @@ GUNS = {
     "smoke": ("XUmfh7lPiP", (.28, -.46), .165, (), None, {"Red": "8fa5aa", "DarkRed": "5f767c", "Grey": "dfe6e4"}),
 }
 PROPS = {"crate": ("NlXe0ZJGUd", {}), "box": ("B79i6fHgVU", {"Blue": "eeeeee", "Grey": "b4b4b4"}), "chest": ("vXaxy7ortM", {}), "container": ("vzzCNUB6Zn", {}), "container2": ("h5RUr3vlcS", {}),
-         "barrel": ("1orHe0kCc1", {}), "window": ("n88WAcjzTv", {"Glass": "23454d", "White": "f3ecde"}), "door": ("NjrIKzZLYv", {"wood": "f0f0f0"}), "lamp": ("74FEuNrLJ5", {"lamp": "ffe6a0", "metal": "23454d"})}
+         "barrel": ("1orHe0kCc1", {}), "window": ("n88WAcjzTv", {"Glass": "23454d", "White": "f3ecde"}), "door": ("NjrIKzZLYv", {"wood": "f0f0f0"}), "lamp": ("74FEuNrLJ5", {"lamp": "ffe6a0", "metal": "23454d"}), "bomb": ("PtqkseZo9O", {"Grey": "5b666b"})}
 TURN = np.array([[0, 0, 1, 0], [0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 0, 1.0]])  # ствол с +X на -Z
 
 
@@ -422,6 +422,8 @@ def props(src):
             t[:, 5] *= -1
             t = t.reshape(-1, 3, 10)[:, ::-1].reshape(-1, 10)
             t[:, :3] *= 2.4
+        elif name == "bomb":  # .36 в поперечнике, лежит на полу
+            t[:, :3] = (t[:, :3] - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * .36 / (hi[0] - lo[0])
         elif name in ("window", "door"):
             t[:, :3] = (t[:, :3] - [(lo[0] + hi[0]) / 2, lo[1], lo[2]]) / (hi[1] - lo[1])
         elif name == "barrel":

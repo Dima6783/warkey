@@ -26,6 +26,12 @@ var frame := PackedFloat32Array()
 var gain := 2.0
 var hold := 0.0 # сколько ещё передавать после последнего громкого звука
 var silent_t := 0.0
+var again := 0.0 # когда снова пробовать открыть микрофон
+var asked := false # ждём ответа на вопрос о разрешении
+var noise := .006 # шум комнаты, к нему подстраивается порог
+var early: Array[PackedFloat32Array] = [] # звук перед первым громким: без него теряются начала слов
+var low := 0.0 # состояние фильтра, который убирает гул
+var phone := OS.has_feature("mobile")
 var speakers := {} # номер бойца -> {p плеер, b отсчёты, on пошёл ли звук, t сколько молчит}
 var muted := {}
 
@@ -40,11 +46,20 @@ func _ready() -> void:
 	mic = AudioStreamPlayer.new()
 	mic.bus = "Mic"
 	add_child(mic)
+	get_tree().on_request_permissions_result.connect(_allowed)
+
+## Ответ на вопрос о разрешении: второй раз нажимать не нужно
+func _allowed(permission: String, granted: bool) -> void:
+	if not asked or not "RECORD_AUDIO" in permission: return
+	asked = false
+	if granted: open()
+	else: problem.emit("Микрофон запрещён: разрешите его в настройках телефона")
 
 # ---------- микрофон ----------
 func open() -> bool:
 	if mic.playing: return true
 	if OS.has_feature("android") and not "android.permission.RECORD_AUDIO" in OS.get_granted_permissions():
+		asked = true
 		OS.request_permission("android.permission.RECORD_AUDIO")
 		return false
 	if AudioServer.get_input_device_list().is_empty():
@@ -62,7 +77,9 @@ func close() -> void:
 		mic.stream = null # отпускаем устройство
 	talking = false
 	level = 0.0
+	hold = 0.0
 	frame.clear()
+	early.clear()
 
 ## Каждый кадр. want: 0 молчим, 1 говорим, 2 говорим, только когда есть голос
 func tick(dt: float, want: int) -> void:
@@ -70,6 +87,9 @@ func tick(dt: float, want: int) -> void:
 	var n := cap.get_frames_available()
 	if n == 0:
 		silent_t += dt
+		if silent_t > 1.2 and silent_t - dt <= 1.2: # микрофон забрала другая программа: берём его заново
+			mic.stop()
+			mic.play()
 		if silent_t > 3.0:
 			silent_t = -60.0
 			problem.emit("Микрофон молчит: проверьте, разрешён ли он в системе")
@@ -95,15 +115,38 @@ func feed(b: PackedVector2Array, rate: float, want: int) -> void:
 
 func _ready_frame(want: int) -> void:
 	var top := 0.0
-	for x in frame: top = maxf(top, absf(x))
+	for i in N: # убираем гул ниже 90 Гц: ветер, вентилятор, стук по столу
+		low += (frame[i] - low) * .046
+		frame[i] -= low
+		top = maxf(top, absf(frame[i]))
 	level = maxf(top * gain, level * .8)
 	# тихий микрофон усиливаем, шум не трогаем
-	if top > .015: gain = lerpf(gain, clampf(.6 / top, 1.0, 8.0), .25 if top * gain > .9 else .03)
-	hold = .4 if top > .02 else hold - float(N) / RATE
-	talking = want == 1 or (want == 2 and hold > 0.0)
-	if not talking: return
-	for i in N: frame[i] = clampf(frame[i] * gain, -1, 1)
-	var d := encode(frame)
+	noise = lerpf(noise, top, .15 if top < noise else .004)
+	# голос соперника из динамика телефона не должен включать микрофон
+	var gate := clampf(noise * 2.5, .012, .12)
+	if phone and not test and speakers.values().any(func(s): return s.t < .25): gate = maxf(gate * 2.0, .06)
+	if top > gate: gain = lerpf(gain, clampf(.6 / top, 1.0, 8.0), .25 if top * gain > .9 else .03)
+	# кнопку отпустили: ещё пятая доля секунды, чтобы не обрезать слово
+	if want == 1: hold = .2
+	elif want == 2 and top > gate: hold = .5
+	else: hold -= float(N) / RATE
+	talking = hold > 0.0
+	if not talking:
+		if want == 2: # вместе с первым громким куском уйдут два предыдущих
+			early.append(frame.duplicate())
+			if early.size() > 2: early.pop_front()
+		return
+	for f in early: _send(f)
+	early.clear()
+	_send(frame)
+
+func _send(f: PackedFloat32Array) -> void:
+	var x := PackedFloat32Array()
+	x.resize(N)
+	for i in N:
+		var a := f[i] * gain
+		x[i] = a if absf(a) < .7 else signf(a) * (.7 + .3 * tanh((absf(a) - .7) / .3)) # громкое мягко прижимаем
+	var d := encode(x)
 	if test: hear(-1, d)
 	elif send.is_valid(): send.call(d)
 

@@ -33,6 +33,7 @@ echo "== Проверки"
 (cd servers && python3 -B -m unittest test_catalog)
 "$GODOT" --headless --path warkey --import
 "$GODOT" --headless --path warkey --script res://tests/people.gd
+"$GODOT" --headless --path warkey --script res://tests/voice.gd
 timeout 600 "$GODOT" --headless --path warkey --script res://tests/sim.gd 2>&1 | tee "$CACHE/sim.log"
 if grep -qE "$BAD" "$CACHE/sim.log"; then echo "Проверка матчей не прошла"; exit 1; fi
 

@@ -365,6 +365,7 @@ static func skinned(file: String, skin := "") -> Node3D:
 	g.set_meta("gun", "")
 	g.set_meta("ph", 0.0)
 	g.set_meta("sh", .3 if file == "cube" else .18)
+	g.set_meta("float", file == "cube")
 	g.set_meta("skel", sk)
 	g.set_meta("bones", RIG.map(func(b): return sk.find_bone(b)))
 	return g
@@ -454,11 +455,11 @@ static func pose_leg(leg: Array, hip: Vector3, to: Vector3, turn: float, tilt: f
 
 static func charge() -> Node3D:
 	var g := Node3D.new()
-	part(g, box(), mat("4a3a35"), Vector3(0, .09, 0), Vector3(.42, .18, .28))
-	part(g, cyl(), mat("ef5b36"), Vector3(-.1, .2, 0), Vector3(.12, .1, .12))
-	part(g, box(), mat("123038", .3), Vector3(.09, .19, 0), Vector3(.16, .03, .14))
+	var set: Dictionary = kit("props").get("bomb", {})
+	if set.has("body"): g.add_child(_show(set.body))
+	else: part(g, cyl(), mat("4a3a35"), Vector3(0, .04, 0), Vector3(.36, .08, .36))
 	var lamp := StandardMaterial3D.new()
 	lamp.albedo_color = Color("ff3a1c")
 	lamp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	g.set_meta("lamp", part(g, ball(), lamp, Vector3(0, .27, 0), Vector3.ONE * .12))
+	g.set_meta("lamp", part(g, ball(), lamp, Vector3(0, .095, 0), Vector3.ONE * .05))
 	return g

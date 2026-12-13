@@ -15,7 +15,9 @@ var running := false
 var started := false
 var previewing := false
 var slow_t := 0.0
-var voice_asked := false
+var voice_on := false # микрофон включён кнопкой-переключателем
+var voice_was := false
+var voice_t := 0.0
 
 func _ready() -> void:
 	game.ac = get_node_or_null("/root/AntiCheat")
@@ -138,6 +140,9 @@ func grab() -> void:
 	if running and not paused and not hud.touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED: # свернули игру: микрофон отдаём
+		voice_on = false
+		if not voice.test: voice.close()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED: pause()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST: # кнопка «Назад» на телефоне
 		if editor.visible:
@@ -189,13 +194,21 @@ func _voice(dt: float) -> void:
 		return
 	var mode := int(hud.opt.voice)
 	var press: bool = hud.held.values().has("voice") or (not hud.touch and not paused and DisplayServer.window_is_focused() and Keys.held("voice"))
+	var hit := press and not voice_was
+	voice_was = press
 	if not net.online() or mode == 0:
+		voice_on = false
 		voice.close()
 		return
+	if mode != 3: voice_on = false
+	elif hit: voice_on = not voice_on
 	# разрешение на телефоне спрашиваем, когда игрок сам захотел говорить
-	if not voice.mic.playing and (press or mode == 2) and not voice_asked: voice.open()
-	voice_asked = press or mode == 2
-	voice.tick(dt, 2 if mode == 2 else int(press))
+	var want := 2 if mode == 2 or voice_on else (1 if press and mode == 1 else 0)
+	voice_t -= dt
+	if not voice.mic.playing and (hit or (want > 0 and voice_t <= 0.0)) and not voice.asked:
+		voice_t = 8.0 # не вышло: попробуем ещё раз, но не каждый кадр
+		voice.open()
+	voice.tick(dt, want)
 
 ## Телефон не справляется: качество снижается само
 func _watch_speed(dt: float) -> void:

@@ -34,6 +34,7 @@
 | `container`, `container2` | [Container Red](https://poly.pizza/m/vzzCNUB6Zn), [Container Green](https://poly.pizza/m/h5RUr3vlcS) | Quaternius |
 | `barrel` | [Exploding Barrel](https://poly.pizza/m/1orHe0kCc1) | Quaternius |
 | `window` | [Window Small](https://poly.pizza/m/n88WAcjzTv) | Quaternius |
+| `bomb` | [Landmine](https://poly.pizza/m/PtqkseZo9O) | Quaternius |
 | `door` | [Doorway](https://poly.pizza/m/NjrIKzZLYv) | Kenney |
 | `lamp` | [Lamp Wall](https://poly.pizza/m/74FEuNrLJ5) | Kenney |
 

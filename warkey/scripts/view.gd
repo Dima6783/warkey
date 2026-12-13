@@ -6,6 +6,9 @@ var game: Game
 var cam := Camera3D.new()
 var rig := Node3D.new() # оружие в руках
 var flash_s: Sprite3D
+var rig_hover := false
+var rig_work: Node3D # руки с зарядом, пока боец его ставит
+var work_k := 0.0
 var rig_gun: Node3D
 var left: Node3D # левая рука
 var land := 0.0
@@ -134,9 +137,16 @@ func rebuild_rig() -> void:
 	var g := Models.gun(me.gun_id())
 	rig.add_child(g)
 	var u := Models.uniform(game.side(me))
-	var hands := [[Vector3(0, -.07, .02), Vector3(.12, -.28, .4)]]
-	if me.cur == 0: hands.append([g.get_meta("fore", Vector3(0, -.01, -.36)) + Vector3(0, -.02, 0), Vector3(-.26, -.34, .2)])
-	elif me.cur == 1: hands.append([Vector3(-.03, -.08, 0), Vector3(-.28, -.32, .35)])
+	# [кулак, направление к локтю]. Правая рука сзади рукояти, левая снизу под цевьём
+	var arms := Models.fp_arm(game.side(me), me.i, 0) != null
+	var hover := arms and Models.style == 1 # у кубических бойцов оружие парит перед руками
+	var hands := [[Vector3(.018, -.075, .03), Vector3(.10, -.42, .9)]]
+	if me.cur == 0: hands.append([g.get_meta("fore", Vector3(0, -.01, -.36)) + Vector3(-.012, -.03, 0), Vector3(-.16, -.75, .62)])
+	elif me.cur == 1: hands.append([Vector3(-.03, -.095, .02), Vector3(-.26, -.45, .85)])
+	if hover:
+		hands = [[Vector3(.115, -.15, .10), Vector3(.02, -.25, .95)]]
+		if me.cur < 2: hands.append([Vector3(-.115, -.15, -.04), Vector3(-.02, -.25, .95)])
+	rig_hover = hover
 	if me.cur == 2: # лезвие видно из-за кисти
 		g.position = Vector3(-.01, .05, -.05)
 		g.rotation = Vector3(.5, .3, 0)
@@ -145,22 +155,49 @@ func rebuild_rig() -> void:
 	for h in hands:
 		var n := Node3D.new()
 		rig.add_child(n)
-		var arm := Models.fp_arm(game.side(me), me.i, 0 if h == hands[0] else 1)
-		if arm:
+		if arms:
+			var arm := Models.fp_arm(game.side(me), me.i, 0 if h == hands[0] else 1)
 			n.add_child(arm)
-			# точка кисти в модели лежит у костяшек, а рукоять должна быть в ладони
-			Models.pose_fp(arm, h[0] + Vector3(.012, 0, .06), h[1] + Vector3(.012, 0, .06))
+			Models.pose_fp(arm, h[0], h[0] + h[1])
 		else:
 			Models.part(n, Models.ball(), Models.mat("25333a", .9), h[0], Vector3(.075, .085, .1))
 			for f in 4: Models.part(n, Models.cyl(), Models.mat("1d292f", .9), h[0] + Vector3(-.026 + f * .017, .012, -.045), Vector3(.018, .05, .018), Vector3(.9, 0, 0))
-			Models.limb(n, u, h[0] + Vector3(0, 0, .03), h[1], .066)
+			Models.limb(n, u, h[0] + Vector3(0, 0, .03), h[0] + h[1] * .5, .066)
 		if h != hands[0]: left = n
 	flash_s = sprite(Color(1.0, .85, .5), .3)
 	flash_s.position = g.get_meta("muzzle") - Vector3(0, 0, .06)
 	flash_s.visible = false
 	rig.add_child(flash_s)
+	_work_rig()
 	for m in rig.find_children("*", "GeometryInstance3D", true, false): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	swap = 1.0
+
+## Заряд в двух руках. Живёт отдельно от оружия: то уходит вниз, а эти руки поднимаются
+func _work_rig() -> void:
+	if not rig_work:
+		rig_work = Node3D.new()
+		rig_work.scale = Vector3.ONE * .35
+		cam.add_child(rig_work)
+	for c in rig_work.get_children():
+		rig_work.remove_child(c)
+		c.queue_free()
+	var me := game.me
+	var b := Models.charge()
+	b.position = Vector3(0, -.01, 0)
+	b.rotation = Vector3(.5, 0, 0)
+	rig_work.add_child(b)
+	rig_work.set_meta("bomb", b)
+	for i in 2:
+		var s := 1.0 - i * 2.0
+		var at := Vector3(s * (.29 if Models.style == 1 else .2), -.04, .04)
+		var to := at + Vector3(s * .2, -.45, .8)
+		var arm := Models.fp_arm(game.side(me), me.i, i)
+		if arm:
+			rig_work.add_child(arm)
+			Models.pose_fp(arm, at, to)
+		else: Models.limb(rig_work, Models.uniform(game.side(me)), at, to, .07)
+	rig_work.visible = false
+	for m in rig_work.find_children("*", "GeometryInstance3D", true, false): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _on_shot(e: Fighter, k: String, ends: Array) -> void:
 	var melee: bool = Data.WP[k].has("melee")
@@ -308,6 +345,13 @@ func _body(e: Fighter, dt: float) -> void:
 		var w := Models.gun(e.gun_id())
 		h.add_child(w)
 		b.set_meta("model", w)
+	# заряд: за поясом у того, кто его несёт, и в руках, пока он его ставит
+	var has: bool = game.bomb.st == "held" and game.bomb.who == e
+	if has and not b.has_meta("bomb"):
+		var n := Models.charge()
+		up.add_child(n)
+		b.set_meta("bomb", n)
+	if b.has_meta("bomb"): b.get_meta("bomb").visible = has
 	# скорость в системе бойца: вперёд и вбок. Сглаживание не зависит от частоты кадров
 	var k := 1.0 - exp(-12.0 * dt)
 	var vel: Vector2 = b.get_meta("vel", Vector2.ZERO)
@@ -384,7 +428,19 @@ func _body(e: Fighter, dt: float) -> void:
 	var right := hand.position + Vector3(0, -.07, .02)
 	var left: Vector3 = hand.position + (b.get_meta("model").get_meta("fore", Vector3(0, -.01, -.3)) + Vector3(-.01, -.02, 0) if long else Vector3(-.04, -.08, .01))
 	if e.cur > 1: left = Vector3(-.2, .12, -.2)
-	if work: left = Vector3(-.1 + sin(game.now * 9.0) * .05, .02, -.42)
+	var hover: bool = b.get_meta("float", false) and not work
+	if hover: # оружие парит между руками и чуть впереди них
+		right = hand.position + Vector3(.13, -.12, .15)
+		left = hand.position + (Vector3(-.15, -.12, .06) if e.cur < 2 else Vector3(-.36, -.35, .2))
+	b.get_meta("model").visible = not work
+	if has:
+		var n: Node3D = b.get_meta("bomb")
+		n.position = Vector3(0, .0, -.46) if work else Vector3(0, .12, .19 if b.get_meta("float", false) else .13)
+		n.rotation = Vector3(.45, 0, 0) if work else Vector3(PI / 2, 0, 0)
+	if work: # обе руки держат заряд или тянутся к нему
+		right = Vector3(.19, -.02 + sin(game.now * 8.0) * .015, -.42)
+		left = Vector3(-.19, -.02 - sin(game.now * 8.0) * .015, -.42)
+	b.get_meta("model").position = Vector3(0, .03 + sin(game.now * 2.4 + e.idx) * .012, -.05) if hover else Vector3.ZERO
 	var r := 0.0
 	if e.rl > 0.0:
 		r = clampf(1.0 - (e.rl - game.now) / Data.WP[e.gun_id()].rl, 0, 1)
@@ -452,6 +508,7 @@ func _camera(dt: float) -> void:
 		else: cam.position.y = lerpf(cam.position.y, 6.0, dt)
 	cam.fov = fov
 	rig.visible = me.alive and not me.optic()
+	if rig_work: rig_work.visible = false
 	if not rig.visible: return
 	var w: Dictionary = Data.WP[me.gun_id()]
 	var melee: bool = w.has("melee")
@@ -477,9 +534,18 @@ func _camera(dt: float) -> void:
 	if aim > .01 and SIGHT.has(Data.look(me.gun_id())): # прицел встаёт ровно по центру экрана
 		rig.position = rig.position.lerp(Vector3(sway * .2 + sin(bob) * .002 * b, -rig_gun.get_meta("sight", SIGHT[Data.look(me.gun_id())]) - absf(cos(bob)) * .002 * b, -.36 + kick * .03) * .35, aim)
 		rig.rotation = rig.rotation.lerp(Vector3(kick * .012, 0, -sway * .4), aim)
+	# ставим или снимаем заряд: оружие опущено
+	work_k = lerpf(work_k, 1.0 if me.use > 0.0 else 0.0, 1.0 - exp(-11.0 * dt))
+	rig.position.y -= work_k * .16
+	rig.rotation.x -= work_k * .8
+	if rig_work and work_k > .02:
+		rig_work.visible = true
+		rig_work.get_meta("bomb").visible = me.use_mode != "defuse"
+		rig_work.position = Vector3(sin(game.now * 9.0) * .0015, -.075 - (1.0 - work_k) * .16, -.22)
 	# после последнего толчка передёргиваем в конце перезарядки
 	if r > .8: rig.position.z += sin(smoothstep(.8, .95, r) * PI) * .02
 	if rig_gun:
+		if rig_hover and me.cur != 2: rig_gun.position.y = sin(game.now * 2.4) * .006 * (1.0 - aim)
 		var mg: Node3D = rig_gun.get_meta("mag")
 		var away := smoothstep(.15, .36, r) * (1.0 - smoothstep(.5, .68, r))
 		mg.position = Vector3(-.04, -.34, .06) * away

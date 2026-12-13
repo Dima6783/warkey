@@ -1,6 +1,7 @@
 ﻿# Собирает APK с вашим ключом и обновляет папку выпуска.
+# -From <файл>: подписать готовый APK без подписи (ветка apk-unsigned), Godot не нужен.
 # Первый запуск создаёт ключ, следующие используют его же.
-param([string]$Version = '1.3', [string]$KeyFile = '')
+param([string]$Version = '1.3', [string]$KeyFile = '', [string]$From = '')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $data = Join-Path $root 'godot-editor\app\editor_data'
@@ -43,15 +44,28 @@ try {
     $godot = (Get-ChildItem -LiteralPath (Join-Path $root 'godot-editor\app') -Filter '*console*.exe' | Select-Object -First 1).FullName
     $apk = Join-Path $root 'builds\android\Warkey.apk'
     $before = Get-Date
-    Write-Host 'Собираю APK, это около минуты...'
-    & $godot --headless --path (Join-Path $root 'warkey') --export-release Android *> $null
+    $signer = Join-Path $data 'android-sdk\build-tools\36.1.0\lib\apksigner.jar'
+    if ($From) {
+        Write-Host 'Подписываю APK...'
+        New-Item -ItemType Directory -Force (Split-Path $apk) | Out-Null
+        & (Join-Path $java 'bin\java.exe') -jar $signer sign --ks $KeyFile --ks-key-alias warkey --ks-pass env:WARKEY_STORE --key-pass env:WARKEY_STORE --v4-signing-enabled false --out $apk $From
+        if ($LASTEXITCODE) { throw 'Не удалось подписать APK' }
+    } else {
+        Write-Host 'Собираю APK, это около минуты...'
+        & $godot --headless --path (Join-Path $root 'warkey') --export-release Android *> $null
+    }
     $file = Get-Item -LiteralPath $apk -ErrorAction SilentlyContinue
     if (-not $file -or $file.LastWriteTime -lt $before) { throw 'Godot не собрал APK' }
-    $signer = Join-Path $data 'android-sdk\build-tools\36.1.0\lib\apksigner.jar'
     $info = & (Join-Path $java 'bin\java.exe') -jar $signer verify --print-certs $apk
     if ($LASTEXITCODE -or -not ($info -match 'CN=LMC')) { throw 'APK подписан не вашим ключом' }
-    & python -B (Join-Path $root 'make_release.py') $Version
-    if ($LASTEXITCODE) { throw 'Не удалось собрать папку выпуска' }
+    if ($From) { # копия рядом с остальными файлами выпуска
+        $out = Join-Path $root "release\v$Version"
+        New-Item -ItemType Directory -Force $out | Out-Null
+        Copy-Item -LiteralPath $apk (Join-Path $out "WARKEY-$Version-Android.apk") -Force
+    } else {
+        & python -B (Join-Path $root 'make_release.py') $Version
+        if ($LASTEXITCODE) { throw 'Не удалось собрать папку выпуска' }
+    }
     Write-Host "Готово. Сохраните копию ключа и пароль в надёжном месте: $KeyFile"
     Write-Host 'Без них нельзя будет выпускать обновления. Никому не передавайте ключ.'
 }

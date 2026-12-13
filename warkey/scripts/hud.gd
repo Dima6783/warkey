@@ -21,7 +21,7 @@ var view: View
 var touch := false
 var opt := {bots = 1, side = 1, sens = 10.0, vol = 7.0, mode = 0, name = "", server = Data.SHARED_SERVER, fov = 62.0, cross = 0, cross_size = 10.0,
 	map = "port", keys = {}, sens_touch = 10.0, sens_scope = 28.0, invert = 0, crouch_t = 0, touch_ui = 0, pads = {}, pad_size = 100.0, pad_alpha = 60.0, lefty = 0, lens = 0, gfx = -1, people = 0, lang = 0,
-	aim_t = 0, net_bots = 0, voice = 1, voice_to = 0, voice_vol = 5.0}
+	aim_t = 0, net_bots = 0, voice = 1, mic = "", voice_to = 0, voice_vol = 5.0}
 var stat := {matches = 0, wins = 0, kills = 0, deaths = 0, heads = 0}
 var net: Net
 var voice: Voice
@@ -111,6 +111,7 @@ func setup(g: Game, v: View, n: Net) -> void:
 	net = n
 	view = v
 	var mobile := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	if mobile: opt.voice = 3 # на телефоне палец нужен для стрельбы: кнопку голоса не держат, а нажимают
 	var cf := ConfigFile.new()
 	if cf.load(CFG) == OK:
 		for k in opt:
@@ -342,6 +343,7 @@ func update(dt: float) -> void:
 	var who: PackedStringArray = []
 	if voice and net.online():
 		if voice.talking: who.append(Lang.t("Вы говорите"))
+		elif get_parent().voice_on and voice.mic.playing: who.append(Lang.t("Микрофон включён"))
 		for e in game.ents: if e != me and voice.is_heard(e.idx): who.append(Lang.t("%s говорит") % e.name)
 	ui.voice_l.text = "\n".join(who)
 	ui.voice_p.visible = who.size() > 0
@@ -445,7 +447,7 @@ func _pad_list(all := false) -> Array: ## [имя, подпись, центр, �
 	var me := game.me
 	if all or me.he or me.sm: a.append(["nade", "Граната", s - Vector2(350, 240), 42])
 	if all or me.cur < 2: a.append(["zoom", "Прицел", s - Vector2(300, 80), 42])
-	if all or (net.online() and int(opt.voice) == 1): a.append(["voice", "Голос", Vector2(458, 56), 42])
+	if all or (net.online() and int(opt.voice) in [1, 3]): a.append(["voice", "Голос", Vector2(458, 56), 42])
 	if all or (game.buy_t > 0.0 and me.alive): a.append(["shop", "Купить", Vector2(262, 56), 42])
 	for p in a:
 		p[1] = Lang.t(p[1])
@@ -462,7 +464,7 @@ func _pads_on(pads: Control, all: bool) -> void:
 	var font := root.theme.default_font
 	var al: float = opt.pad_alpha / 100.0
 	for p in _pad_list(all):
-		var on: bool = arrange == p[0] if all else held.values().has(p[0]) or (p[0] == "crouch" and game.me.in_crouch)
+		var on: bool = arrange == p[0] if all else held.values().has(p[0]) or (p[0] == "voice" and voice and (voice.talking or get_parent().voice_on)) or (p[0] == "crouch" and game.me.in_crouch)
 		pads.draw_circle(p[2], p[3], Color(CORAL, minf(1, al + .3) if on else minf(1, al + .1)) if p[0] == "fire" or on else Color(DEEP, al))
 		pads.draw_arc(p[2], p[3], 0, TAU, 40, Color(SALT, .6), 2)
 		var w := font.get_string_size(p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
@@ -923,7 +925,8 @@ func _build_side(m: Control) -> void:
 	button(g, "Расставить кнопки", func(): ui.arr.visible = true)
 	_build_arrange(m)
 	g = pages[4].get_child(0)
-	_choice(g, "Голосовой чат", "voice", ["Выключен", "По кнопке", "Всегда включён"])
+	_choice(g, "Голосовой чат", "voice", ["Выключен", "Держать кнопку", "Всегда включён", "Кнопка включает и выключает"])
+	if not OS.has_feature("mobile"): _mic_list(g)
 	_choice(g, "Кто меня слышит", "voice_to", ["Моя команда", "Все"])
 	_slider(g, "Громкость голосов", "voice_vol", 0, 10)
 	label(g, "Микрофон", 18)
@@ -964,6 +967,29 @@ func voice_problem(text: String) -> void:
 	ui.mic_s.text = text
 	if play_ui.visible: _line([[text, SALT]], false)
 
+## Список микрофонов: обновляется, когда вкладку открывают
+func _mic_list(g: Node) -> void:
+	label(g, "Какой микрофон", 18)
+	var o := OptionButton.new()
+	for s in ["normal", "hover", "pressed"]: o.add_theme_stylebox_override(s, sb(SEA))
+	o.custom_minimum_size = Vector2(250, 44)
+	o.clip_text = true
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var fill := func():
+		o.clear()
+		for n in AudioServer.get_input_device_list():
+			o.add_item("Как в системе" if n == "Default" else n)
+			o.set_item_metadata(o.item_count - 1, n)
+			if n == AudioServer.input_device: o.selected = o.item_count - 1
+	if opt.mic in AudioServer.get_input_device_list(): AudioServer.input_device = opt.mic
+	fill.call()
+	o.visibility_changed.connect(func(): if o.is_visible_in_tree(): fill.call())
+	o.item_selected.connect(func(i: int):
+		opt.mic = o.get_item_metadata(i)
+		AudioServer.input_device = opt.mic
+		_save())
+	g.add_child(o)
+
 ## Проверка микрофона: слышно самого себя
 func _mic_test() -> void:
 	if voice.test:
@@ -973,12 +999,13 @@ func _mic_test() -> void:
 	else:
 		voice.test = voice.open()
 		if voice.test: ui.mic_s.text = "Говорите: вы услышите себя"
-		elif OS.has_feature("android"): ui.mic_s.text = "Разрешите микрофон и нажмите ещё раз"
+		elif OS.has_feature("android"): ui.mic_s.text = "Разрешите микрофон"
 	ui.mic_b.text = "Остановить проверку" if voice.test else "Проверить микрофон"
 
 func _process(_dt: float) -> void:
 	_seek()
 	if not voice: return
+	if not voice.test and ui.mic_b.is_visible_in_tree() and ui.mic_s.text == "Разрешите микрофон" and voice.mic.playing: _mic_test() # разрешили
 	if voice.test and not ui.mic_b.is_visible_in_tree(): _mic_test() # ушли из настроек: микрофон закрываем
 	ui.mic_v.value = voice.level * 100.0
 
