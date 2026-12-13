@@ -59,11 +59,11 @@ footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line);
   </div>
 
   <div class="get" id="get">
-    <a data-os="android" href="https://github.com/Dima6783/warkey/releases/download/v1.3/Warkey-1.3-android.apk"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4v17M8 14l8 8 8-8M5 28h22"/></svg><b>Android</b><span>APK, 78 МБ</span></a>
-    <a data-os="windows" href="https://github.com/Dima6783/warkey/releases/download/v1.3/Warkey-1.3-windows.zip"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4v17M8 14l8 8 8-8M5 28h22"/></svg><b>Windows</b><span>ZIP, 39 МБ</span></a>
-    <a data-os="linux" href="https://github.com/Dima6783/warkey/releases/download/v1.3/Warkey-1.3-linux.tar.gz"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4v17M8 14l8 8 8-8M5 28h22"/></svg><b>Linux</b><span>TAR.GZ, 32 МБ</span></a>
+    <a data-os="android" href="https://github.com/Dima6783/warkey/releases/download/v1.3/Warkey-1.3-android.apk"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4v17M8 14l8 8 8-8M5 28h22"/></svg><b>Android</b><span>1.3, APK, 78 МБ</span></a>
+    <a data-os="windows" href="https://github.com/Dima6783/warkey/releases/download/v1.4/Warkey-1.4-windows-setup.exe"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4v17M8 14l8 8 8-8M5 28h22"/></svg><b>Windows</b><span>1.4, установщик, 29 МБ</span></a>
+    <a data-os="linux" href="https://github.com/Dima6783/warkey/releases/download/v1.4/Warkey-1.4-linux.tar.gz"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4v17M8 14l8 8 8-8M5 28h22"/></svg><b>Linux</b><span>1.4, TAR.GZ, 32 МБ</span></a>
   </div>
-  <p class="note" id="note">Версия 1.3. Android 7 и новее: откройте скачанный файл и разрешите установку.</p>
+  <p class="note" id="note">Android 7 и новее: откройте скачанный файл и разрешите установку.</p>
 
   <section id="online" hidden>
     <h2>Серверы</h2>
@@ -87,17 +87,17 @@ footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line);
 const repo = 'Dima6783/warkey', links = [...document.querySelectorAll('#get a')];
 const ua = navigator.userAgent, os = /Android/i.test(ua) ? 'android' : /Windows/i.test(ua) ? 'windows' : /Linux|X11/i.test(ua) ? 'linux' : '';
 links.forEach(a => a.classList.toggle('mine', a.dataset.os === os));
-// ссылки всегда ведут на последний выпуск, даже если страницу не обновляли
-fetch(`https://api.github.com/repos/${repo}/releases/latest`).then(r => r.ok ? r.json() : r.status === 404 ? null : Promise.reject()).then(rel => {
-  const note = document.getElementById('note'), version = rel ? rel.tag_name.replace(/^v/, '') : '';
-  let missing = 0;
-  for (const a of links) {
-    const file = rel && rel.assets.find(f => f.name.includes('-' + a.dataset.os + '.'));
-    if (file) { a.href = file.browser_download_url; a.querySelector('span').textContent = a.querySelector('span').textContent.replace(/\d+ МБ/, Math.round(file.size / 1e6) + ' МБ'); }
-    else { missing++; a.href = `https://github.com/${repo}/releases`; a.querySelector('span').textContent = 'скоро'; }
+// для каждой системы самый новый выпуск, в котором есть её файл
+const want = { android: /-android\.apk$/, windows: /-windows-setup\.exe$/, linux: /\d-linux\.tar\.gz$/ };
+fetch(`https://api.github.com/repos/${repo}/releases?per_page=50`).then(r => r.ok ? r.json() : Promise.reject()).then(list => {
+  for (const a of links) for (const rel of list) {
+    const file = /^v\d/.test(rel.tag_name) && rel.assets.find(f => want[a.dataset.os].test(f.name));
+    if (!file) continue;
+    const span = a.querySelector('span');
+    a.href = file.browser_download_url;
+    span.textContent = span.textContent.replace(/^\d+(\.\d+)*/, rel.tag_name.slice(1)).replace(/\d+ МБ/, Math.round(file.size / 1e6) + ' МБ');
+    break;
   }
-  if (missing === links.length) note.textContent = 'Первый выпуск готовится. Он появится здесь и на GitHub.';
-  else note.textContent = note.textContent.replace(/Версия \d+(\.\d+)*/, 'Версия ' + version);
 }).catch(() => {});
 fetch('status.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject()).then(data => {
   if (!data.servers.length) return;
