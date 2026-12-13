@@ -77,11 +77,11 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 
 ![Объёмные и кубические бойцы](docs/img/people.jpg)
 
-Вид бойцов выбирается в настройках: объёмные, кубические или простые. Модели сделали [Quaternius](https://quaternius.com) и [Kenney](https://kenney.nl), лицензия CC0: их можно использовать бесплатно, в том числе в платных проектах. Список: [warkey/models](warkey/models/README.md).
+Вид бойцов выбирается в настройках: объёмные, кубические или простые. Оружие, ящики, контейнеры, окна и двери тоже сделаны из открытых моделей. Авторы: [Quaternius](https://quaternius.com) и [Kenney](https://kenney.nl), лицензия CC0: их можно использовать бесплатно, в том числе в платных проектах. Список: [warkey/models](warkey/models/README.md).
 
 ## Собрать самому
 
-На Linux всё делает одна команда: `bash ci/build.sh`. Она сама скачает Godot 4.8, проверит игру и положит архивы в `release`. То же самое запускают GitHub Actions (`.github/workflows/build.yml`) и GitLab CI (`.gitlab-ci.yml`) после каждого изменения. Тег `v1.2` на GitHub создаёт черновик выпуска.
+На Linux всё делает одна команда: `bash ci/build.sh`. Она сама скачает Godot 4.8, проверит игру и положит архивы в `release`. То же самое запускают GitHub Actions (`.github/workflows/build.yml`) и GitLab CI (`.gitlab-ci.yml`) после каждого изменения. Тег `v1.3` на GitHub создаёт черновик выпуска.
 
 В редакторе Godot: «Проект → Экспорт». Для Android нужны Java (JDK 17), Android SDK и свой ключ подписи, его указывают в настройках экспорта. `sign_android.ps1` делает то же одной командой, но рассчитан на папку `godot-editor` с Godot, Java и SDK внутри: она описана в документации. Для iPhone нужен Mac с Xcode и аккаунт разработчика Apple.
 

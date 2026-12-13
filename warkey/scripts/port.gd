@@ -159,6 +159,7 @@ func _map(g: Grid) -> void:
 						n += 1.0 if q > 3 else (.6 if q > 0 else 0.0)
 					return 1.0 - n * .11
 				flo.face(Vector3.UP, lo, hi, Color("dcd2c0"), [ao.call(c, r + 1), ao.call(c + 1, r + 1), ao.call(c + 1, r), ao.call(c, r)])
+				if h > 0.0 and _cargo(c, r, roundi(h / 1.1)): continue
 				for i in roundi(h / 1.1):
 					var a := lo + Vector3(.04, i * 1.1, .04)
 					var b := Vector3(hi.x - .04, i * 1.1 + 1.08, hi.z - .04)
@@ -189,7 +190,13 @@ func _map(g: Grid) -> void:
 				if nh != 0.0 or h < 3.0: continue
 				var v := Grid.hash2(c * 3 + d.x, r * 5 + d.z)
 				var sh := coral if fmod(v * 100.0, 1.0) < .5 else teal
-				if v < .2: # окно
+				var turn := Basis.looking_at(-d)
+				if props.size():
+					if v < .22: _prop("window", Transform3D(turn.scaled_local(Vector3.ONE * 1.4), m + Vector3(0, 2.45, 0)))
+					elif v < .32: _prop("door", Transform3D(turn.scaled_local(Vector3(2.3, 2.3, 2.3)), m), sh)
+					elif v < .38: put.call(.6, h / 2, .14, .2, h, Color("b9c4c0"))
+					elif v < .44: _prop("lamp", Transform3D(turn, m + Vector3(0, 3.3, 0)))
+				elif v < .2: # окно
 					put.call(0.0, 3.2, 1.0, .1, 1.3, dark)
 					put.call(-.72, 3.2, .44, .16, 1.4, sh)
 					put.call(.72, 3.2, .44, .16, 1.4, sh)
@@ -206,6 +213,70 @@ func _map(g: Grid) -> void:
 	_mark(g, dec, 2, "B", Color("137a84"))
 	for x in [[wall, t_wall], [flo, t_floor], [crt, t_wood], [dec, null]]:
 		if x[0].v.size(): add_child(x[0].build(x[1]))
+	_yard()
+	_place()
+
+## Модели предметов из models/props.glb. Если файла нет, карта строится из простых коробок
+var props := Models.kit("props")
+var _put := {}
+
+func _prop(k: String, t: Transform3D, col := Color.WHITE) -> void:
+	if not _put.has(k): _put[k] = []
+	_put[k].append([t, col])
+
+## Груз на клетке высотой в n ящиков. Занимает её целиком: укрытие выглядит так же, как работает
+func _cargo(c: int, r: int, n: int) -> bool:
+	if props.is_empty(): return false
+	var at := Vector3(c * 2 + 1, 0, r * 2 + 1)
+	var v := Grid.hash2(c * 7 + 3, r * 11 + 5)
+	var turn := Basis(Vector3.UP, PI / 2 * floorf(v * 97.0))
+	var y := 0
+	while y < n:
+		if n - y >= 2 and v < .5:
+			_prop("box", Transform3D(turn.scaled_local(Vector3(1.97, 2.17, 1.97)), at + Vector3(0, y * 1.1, 0)), [Color("3fa3aa"), Color("e2704f"), Color("e8b552")][int(v * 600.0) % 3])
+			y += 2
+			continue
+		if v > .78: _prop("chest", Transform3D(turn.scaled_local(Vector3(1.96, 1.08, 1.96)), at + Vector3(0, y * 1.1, 0)))
+		else:
+			for q in 4: _prop("crate", Transform3D(Basis(Vector3.UP, PI / 2 * ((q * 3 + c + r) % 4)).scaled_local(Vector3(.98, 1.08, .98)), at + Vector3(q % 2 - .5, y * 1.1, (q >> 1) - .5)))
+		y += 1
+	return true
+
+## Склад контейнеров и бочки вокруг карты: туда не попасть
+func _yard() -> void:
+	if props.is_empty(): return
+	var w := Grid.W * 2.0
+	var d := Grid.D * 2.0
+	for side in 4:
+		var long := w if side < 2 else d
+		for i in int(long / 7.0):
+			var v := Grid.hash2(i * 5 + side, side * 13 + 2)
+			var along := i * 7.0 + 4.0
+			var off := 7.0 + v * 3.0
+			var at: Vector3 = [Vector3(along, -.2, -off), Vector3(along, -.2, d + off), Vector3(-off, -.2, along), Vector3(w + off, -.2, along)][side]
+			var b := Basis(Vector3.UP, 0.0 if side < 2 else PI / 2)
+			if v < .2:
+				for q in 5: _prop("barrel", Transform3D(Basis.from_scale(Vector3.ONE * 1.1), at + Vector3(q % 3 * .95, 0, (q / 3) * .95)))
+				continue
+			for q in 1 + int(v * 3.4): _prop("container" if (i + q + side) % 2 else "container2", Transform3D(b.scaled_local(Vector3(6.1, 2.6, 2.5)), at + Vector3(0, q * 2.6, 0) + b.x * (Grid.hash2(i, q + side) - .5) * .6))
+
+## Одинаковые предметы рисуются за один вызов
+func _place() -> void:
+	for k in _put:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = props[k].body
+		mm.instance_count = _put[k].size()
+		for i in _put[k].size():
+			mm.set_instance_transform(i, _put[k][i][0])
+			mm.set_instance_color(i, _put[k][i][1])
+		var o := MultiMeshInstance3D.new()
+		o.multimesh = mm
+		o.material_override = Models._skin("")
+		# тень нужна только от укрытий: остальное далеко или висит на стене
+		if not k in ["crate", "box", "chest"]: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(o)
 
 func _mark(g: Grid, geo: Geo, n: int, letter: String, col: Color) -> void:
 	if g.sites[n - 1].is_empty(): return

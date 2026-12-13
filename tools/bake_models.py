@@ -1,4 +1,4 @@
-"""Готовит модели персонажей для WARKEY: один меш, 15 костей, без анимаций. Анимацию считает сама игра.
+"""Готовит модели для WARKEY: бойцов (один меш, 15 костей, без анимаций), оружие, предметы и руки. Анимацию считает сама игра.
 
   python tools/bake_models.py папка_с_исходниками
 
@@ -6,11 +6,14 @@
   swat.glb, adventurer.glb, hooded.glb   Quaternius, https://poly.pizza/u/Quaternius
   kenney.zip                             Kenney Blocky Characters 2.0, https://kenney.nl/assets/blocky-characters
 
-Результат: warkey/models/*.glb и warkey/models/skins/*.png. Нужен numpy.
+  guns/*.glb, props/*.glb                оружие и предметы, адреса записаны в GUNS и PROPS ниже
+
+Результат: warkey/models/*.glb и warkey/models/skins/*.png. Нужны numpy и pillow.
 
 Каждая кость стоит в верхнем суставе части тела: Y смотрит вверх вдоль неё, вперёд это -Z.
 Длины подогнаны под константы THIGH, SHIN, ARM в models.gd, поэтому подойдёт персонаж любых пропорций.
 """
+import io
 import json
 import pathlib
 import struct
@@ -235,7 +238,201 @@ def human(src, name, colors, skip=(), grip=("Idle_Gun", "Punch_Left")):
         B[f"shin{i}"] = bind(frame(b, e), (k, SHIN / np.linalg.norm(e - b), k))
         B[f"foot{i}"] = bind(frame(e), (k, np.clip(ANKLE / (e[1] - sole), .6 * k, 1.5 * k), k))
         print(f"  {name}{s}: рост x{k:.2f}, бедро {np.linalg.norm(b - a):.2f}, голень {np.linalg.norm(e - b):.2f}, щиколотка {e.round(2)}, подошва {sole:.3f}, плечо {at('UpperArm' + s).round(2)}")
-    write(OUT / (name + ".glb"), P, np.concatenate(N), np.concatenate(I), W, B, color=np.concatenate(C))
+    N, C, I = np.concatenate(N), np.concatenate(C), np.concatenate(I)
+    write(OUT / (name + ".glb"), P, N, I, W, B, color=C)
+    arm(name, P, N, I, W, B, C)
+
+
+ARMS = {}  # руки для вида от первого лица
+
+
+def arm(name, P, N, I, W, B, C, thin=1.0):
+    """Предплечье с кистью отдельно от тела. Локоть в нуле, кисть внизу на расстоянии ARM"""
+    for i in (0, 1):
+        f, h = W[:, BONES.index(f"fore{i}")], W[:, BONES.index(f"hand{i}")]
+        keep = (f + h > .49)[I.reshape(-1, 3)].all(1)
+        ix = I.reshape(-1, 3)[keep].ravel()
+        used, ix = np.unique(ix, return_inverse=True)
+        down = np.eye(4)
+        down[1, 3] = -ARM
+        a = (h / np.maximum(f + h, 1e-6))[used, None]
+        mf, mh = B[f"fore{i}"], down @ B[f"hand{i}"]
+        v = np.c_[P[used], np.ones(len(used))]
+        p = (v @ mf.T * (1 - a) + v @ mh.T * a)[:, :3]
+        p[:, [0, 2]] *= thin
+        n = N[used] @ np.linalg.inv(mf[:3, :3]) * (1 - a) + N[used] @ np.linalg.inv(mh[:3, :3]) * a
+        ARMS[f"{name}{i}"] = {"body": (p, n, ix.ravel(), C[used])}
+
+
+# ---------- Оружие и предметы ----------
+# модель: адрес на poly.pizza, рукоять в исходнике (x, y), масштаб, части магазина, место левой руки (x, y), цвета
+WOOD = {"Wood": "b0683a", "DarkWood": "8a4b28"}
+GUNS = {
+    "chizh": ("J3i9KDQ3kt", (-.13, -.1), .125, (), None, {}),
+    "filin": ("Jyn9qex4ba", (-.1, -.05), .14, (), None, WOOD),
+    "osa": ("7ehatxr7FY", (-.06, -.01), .165, (12,), (1.35, .3), {}),
+    "bobr": ("DcNE0HVdW8", (.11, -.25), .165, (), (1.9, .0), WOOD),
+    "vyp": ("Bgvuu4CUMV", (-.06, .01), .165, (10,), (1.75, .45), {}),
+    "kryazh": ("K2lXTYFSLC", (0, .06), .165, (7,), (2.0, .3), WOOD),
+    "tsaplya": ("ASOMZIErq3", (-.16, -.13), .15, (), (2.2, -.1), {"Green": "6d8a5b"}),
+    "nozh": ("D81P2smzCy", (-.18, -.18), .25, (), None, {}),
+    "he": ("xnuUzBTsUg", (.25, -.33), .18, (), None, {}),
+    "smoke": ("XUmfh7lPiP", (.28, -.46), .165, (), None, {"Red": "8fa5aa", "DarkRed": "5f767c", "Grey": "dfe6e4"}),
+}
+PROPS = {"crate": ("NlXe0ZJGUd", {}), "box": ("B79i6fHgVU", {"Blue": "eeeeee", "Grey": "b4b4b4"}), "chest": ("vXaxy7ortM", {}), "container": ("vzzCNUB6Zn", {}), "container2": ("h5RUr3vlcS", {}),
+         "barrel": ("1orHe0kCc1", {}), "window": ("n88WAcjzTv", {"Glass": "23454d", "White": "f3ecde"}), "door": ("NjrIKzZLYv", {"wood": "f0f0f0"}), "lamp": ("74FEuNrLJ5", {"lamp": "ffe6a0", "metal": "23454d"})}
+TURN = np.array([[0, 0, 1, 0], [0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 0, 1.0]])  # ствол с +X на -Z
+
+
+def srgb(c):
+    c = np.clip(np.array(c, float), 0, 1)
+    return np.where(c < .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
+
+
+def flat(src, colors, m=None, lift=1.0):
+    """Вся модель одним куском с цветами в вершинах. Цвет с картинки берётся из середины треугольника"""
+    g = Glb(src)
+    out = []
+    for i, x in enumerate(g.nodes):
+        if "mesh" not in x:
+            continue
+        w = (np.eye(4) if m is None else m) @ g.world(i)
+        for p in g.j["meshes"][x["mesh"]]["primitives"]:
+            a = p["attributes"]
+            ix = g.read(p["indices"]).ravel()
+            v = (np.c_[g.read(a["POSITION"]), np.ones(g.j["accessors"][a["POSITION"]]["count"])] @ w.T)[:, :3][ix]
+            n = (g.read(a["NORMAL"]) @ np.linalg.inv(w[:3, :3]))[ix]
+            if np.linalg.det(w[:3, :3]) < 0:
+                q = np.arange(len(ix)).reshape(-1, 3)[:, ::-1].ravel()
+                v, n = v[q], n[q]
+            mat = g.j["materials"][p["material"]]
+            pbr = mat.get("pbrMetallicRoughness", {})
+            if mat["name"] in colors:
+                c = np.tile([int(colors[mat["name"]][q:q + 2], 16) / 255 for q in (0, 2, 4)], (len(ix), 1))
+            elif "baseColorTexture" in pbr:
+                from PIL import Image
+                im = g.j["images"][g.j["textures"][pbr["baseColorTexture"]["index"]]["source"]]
+                b = g.j["bufferViews"][im["bufferView"]]
+                pic = np.array(Image.open(io.BytesIO(g.bin[b.get("byteOffset", 0):][:b["byteLength"]])).convert("RGB")) / 255
+                uv = g.read(a["TEXCOORD_0"])[ix].reshape(-1, 3, 2).mean(1) % 1
+                c = np.repeat(pic[(uv[:, 1] * (pic.shape[0] - 1)).astype(int), (uv[:, 0] * (pic.shape[1] - 1)).astype(int)], 3, 0)
+            else:
+                c = np.tile(srgb(pbr.get("baseColorFactor", (1, 1, 1, 1))[:3]) ** lift, (len(ix), 1))
+            out.append(np.c_[v, n / np.linalg.norm(n, axis=1, keepdims=True), c, np.ones(len(ix))])
+    return np.concatenate(out)
+
+
+def weld(t):
+    u, ix = np.unique(np.round(t, 5), axis=0, return_inverse=True)
+    return u[:, :3], u[:, 3:6], ix.ravel(), u[:, 6:]
+
+
+def pieces(t):
+    """Номер цельной детали для каждого треугольника"""
+    v = t[:, :3]
+    _, ix = np.unique(np.round(v / np.ptp(v, axis=0).max(), 4), axis=0, return_inverse=True)
+    ix = ix.reshape(-1, 3)
+    up = np.arange(ix.max() + 1)
+
+    def root(a):
+        while up[a] != a:
+            up[a] = up[up[a]]
+            a = up[a]
+        return a
+    for a, b, c in ix:
+        up[root(a)] = root(b)
+        up[root(b)] = root(c)
+    return np.unique([root(a) for a in ix[:, 0]], return_inverse=True)[1].ravel()
+
+
+def scene(path, items):
+    """items: имя -> {часть: (точки, нормали, индексы, цвета) или точка-метка}"""
+    chunks, views, acc, meshes, nodes, roots = [], [], [], [], [], []
+
+    def put(a, kind, comp, target, norm=False, bounds=False):
+        data = a.tobytes()
+        views.append({"buffer": 0, "byteOffset": sum(map(len, chunks)), "byteLength": len(data), "target": target})
+        chunks.append(data + b"\0" * (-len(data) % 4))
+        x = {"bufferView": len(views) - 1, "componentType": comp, "count": a.size // SIZE[kind], "type": kind}
+        if norm:
+            x["normalized"] = True
+        if bounds:
+            x["min"], x["max"] = a.min(0).tolist(), a.max(0).tolist()
+        acc.append(x)
+        return len(acc) - 1
+    tris = 0
+    for name, parts in items.items():
+        kids = []
+        for part, x in parts.items():
+            node = {"name": f"{name}_{part}"}
+            if isinstance(x, tuple):
+                p, n, ix, c = x
+                tris += len(ix) // 3
+                at = {"POSITION": put(p.astype("<f4"), "VEC3", 5126, 34962, bounds=True), "NORMAL": put(n.astype("<f4"), "VEC3", 5126, 34962),
+                      "COLOR_0": put(np.round(c * 65535).astype("<u2"), "VEC4", 5123, 34962, True)}
+                meshes.append({"name": f"{name}_{part}", "primitives": [{"attributes": at, "indices": put(ix.astype("<u2"), "SCALAR", 5123, 34963), "material": 0}]})
+                node["mesh"] = len(meshes) - 1
+            else:
+                node["translation"] = [float(q) for q in x]
+            nodes.append(node)
+            kids.append(len(nodes) - 1)
+        nodes.append({"name": name, "children": kids})
+        roots.append(len(nodes) - 1)
+    nodes.append({"name": path.stem, "children": roots})
+    body = b"".join(chunks)
+    j = {"asset": {"version": "2.0", "generator": "WARKEY bake_models.py"}, "scene": 0, "scenes": [{"nodes": [len(nodes) - 1]}], "nodes": nodes, "materials": [{"name": "body", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .7}}],
+         "meshes": meshes, "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(body)}]}
+    t = json.dumps(j, separators=(",", ":")).encode()
+    t += b" " * (-len(t) % 4)
+    path.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(t) + len(body)) + struct.pack("<I4s", len(t), b"JSON") + t + struct.pack("<I4s", len(body), b"BIN\0") + body)
+    print(f"{path.name}: моделей {len(items)}, треугольников {tris}, {path.stat().st_size // 1024} КБ")
+
+
+def guns(src):
+    """Рукоять каждого ствола оказывается в точке (0, -.07, .02), ствол смотрит на -Z"""
+    items = {}
+    for name, (_, grip, k, mag, fore, colors) in GUNS.items():
+        m = np.diag([k, k, k, 1.0]) @ TURN
+        shift = np.array([0, -.07, .02]) - (m @ np.array([*grip, 0, 1]))[:3]
+        m[:3, 3] = shift
+        t = flat((src / (name + ".glb")).read_bytes(), colors, m, .7)  # светлее: в тени чёрное оружие сливалось с картинкой
+        of = np.repeat(np.isin(pieces(t), mag), 3)
+        o = {"body": weld(t[~of])}
+        if mag:
+            o["mag"] = weld(t[of])
+        v = t[:, :3]
+        front = v[v[:, 2] < v[:, 2].min() + .004]
+        o["tip"] = np.array([0, (front[:, 1].min() + front[:, 1].max()) / 2, v[:, 2].min()])
+        o["sight"] = np.array([0, v[:, 1].max(), 0])
+        if fore:
+            o["fore"] = (m @ np.array([*fore, 0, 1]))[:3]
+        items[name] = o
+        print(f"  {name}: длина {np.ptp(v[:, 2]):.2f}, дуло {o['tip'].round(3)}, верх {v[:, 1].max():.3f}")
+    scene(OUT / "guns.glb", items)
+
+
+def props(src):
+    """Предметы стоят на полу в середине клетки размером 1 x 1 x 1. Окна, двери и лампы висят на стене: она сзади, в z = 0"""
+    items = {}
+    for name, (_, colors) in PROPS.items():
+        t = flat((src / (name + ".glb")).read_bytes(), colors)
+        lo, hi = t[:, :3].min(0), t[:, :3].max(0)
+        if name == "lamp":
+            t[:, :3] *= [1, 1, -1]
+            t[:, 5] *= -1
+            t = t.reshape(-1, 3, 10)[:, ::-1].reshape(-1, 10)
+            t[:, :3] *= 2.4
+        elif name in ("window", "door"):
+            t[:, :3] = (t[:, :3] - [(lo[0] + hi[0]) / 2, lo[1], lo[2]]) / (hi[1] - lo[1])
+        elif name == "barrel":
+            t[:, :3] = (t[:, :3] - [0, lo[1], 0]) / (hi[1] - lo[1])
+        else:  # коробки занимают клетку целиком
+            s = hi - lo
+            t[:, :3] = (t[:, :3] - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) / s
+            n = t[:, 3:6] * s
+            t[:, 3:6] = n / np.linalg.norm(n, axis=1, keepdims=True)
+        items[name] = {"body": weld(t)}
+    scene(OUT / "props.glb", items)
 
 
 # ---------- Kenney ----------
@@ -299,6 +496,15 @@ def blocky(z, skins):
         B[f"shin{i}"] = bind(frame(v(x, knee)), (.52, SHIN / .455, .5))
         B[f"foot{i}"] = bind(frame(v(x, ankle)), (.52, ANKLE / ankle, .5))
     write(OUT / "cube.glb", full[:, :3], full[:, 3:6], ix.ravel(), full[:, 8:], B, uv=full[:, 6:8])
+    uv, w = full[:, 6:8], full[:, 8:]
+    for c in skins:  # руки каждого облика: цвет с картинки
+        from PIL import Image
+        pic = np.array(Image.open(io.BytesIO(z.read(f"Models/GLB format/Textures/texture-{c}.png"))).convert("RGB")) / 255
+        tri = ix.ravel().reshape(-1, 3)
+        mid = uv[tri].mean(1) % 1
+        col = np.repeat(pic[(mid[:, 1] * pic.shape[0]).astype(int), (mid[:, 0] * pic.shape[1]).astype(int)], 3, 0)
+        one = tri.ravel()
+        arm(c, full[one, :3], full[one, 3:6], np.arange(len(one)), w[one], B, np.c_[col, np.ones(len(col))], .48)
     (OUT / "skins").mkdir(exist_ok=True)
     for c in skins:
         same = all(np.allclose(raw(c).read(p["attributes"]["TEXCOORD_0"]), g.read(q["attributes"]["TEXCOORD_0"])) for m, o in zip(raw(c).j["meshes"], g.j["meshes"]) for p, q in zip(m["primitives"], o["primitives"]))
@@ -316,3 +522,6 @@ if __name__ == "__main__":
     human((src / "adventurer.glb").read_bytes(), "adventurer", {**skin, "Green": "7d3f2b", "LightGreen": "c25f3c", "Brown": "d9a441", "Brown2": "5b4638", "Grey": "5c5652", "Black": "2b2624", "Gold": "e8c468"})
     human((src / "hooded.glb").read_bytes(), "hooded", {**skin, "Brown": "c25f3c", "Brown2": "7d3f2b", "LightBrown": "d9a441", "DarkBrown": "4a3a35", "Black": "3a302d", "White": "e9ddc8", "Gold": "e8c468", "Metal": "9aa3a5", "Metal_Dark": "5c6467"}, skip=("Sword",))
     blocky(zipfile.ZipFile(src / "kenney.zip"), "dhjk")
+    scene(OUT / "arms.glb", ARMS)
+    guns(src / "guns")
+    props(src / "props")

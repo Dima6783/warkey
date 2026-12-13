@@ -1,4 +1,4 @@
-"""Собирает папку выпуска: python make_release.py 1.2
+"""Собирает папку выпуска: python make_release.py 1.3
 
 Берёт готовые сборки из builds, складывает архивы в release/v1.0 и считает контрольные суммы.
 """
@@ -83,7 +83,7 @@ def tree(folder):
 
 
 def main():
-    version = sys.argv[1] if len(sys.argv) > 1 else "1.2"
+    version = sys.argv[1] if len(sys.argv) > 1 else "1.3"
     out = ROOT / "release" / ("v" + version)
     out.mkdir(parents=True, exist_ok=True)
     for old in out.iterdir():

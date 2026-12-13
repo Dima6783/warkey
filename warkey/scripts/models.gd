@@ -89,17 +89,66 @@ static func limb(g: Node3D, m: Material, a: Vector3, b: Vector3, w: float) -> vo
 	o.transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(w, d.length(), w)), (a + b) * .5)
 
 static var _tips := {} # где кончается ствол
+static var _kits := {}
 
+## Набор моделей из models/<file>.glb: имя -> {часть: Mesh или точка}. Нет файла: пустой набор
+static func kit(file: String) -> Dictionary:
+	if not _kits.has(file):
+		var set := {}
+		if not _scenes.has(file) and ResourceLoader.exists("res://models/%s.glb" % file): _scenes[file] = load("res://models/%s.glb" % file)
+		if _scenes.has(file):
+			var all: Node = _scenes[file].instantiate()
+			for o in all.find_children("*", "Node3D", true, false):
+				var n := str(o.name).rsplit("_", true, 1)
+				if n.size() < 2: continue
+				if not set.has(n[0]): set[n[0]] = {}
+				set[n[0]][n[1]] = o.mesh if o is MeshInstance3D else o.position
+			all.free()
+		_kits[file] = set
+	return _kits[file]
+
+static func _show(m: Mesh) -> MeshInstance3D:
+	var o := MeshInstance3D.new()
+	o.mesh = m
+	o.material_override = _skin("")
+	return o
+
+## Оружие. Модель берётся из models/guns.glb, а если её там нет, собирается из фигур в _gun.
+## Метки: mag съёмный магазин, muzzle дуло, fore место левой руки, sight высота прицела
 static func gun(k: String) -> Node3D:
 	k = Data.look(k)
 	var g := Node3D.new()
+	var set: Dictionary = kit("guns").get(k, {})
+	if set.has("body"):
+		g.add_child(_show(set.body))
+		var m := Node3D.new()
+		if set.has("mag"): m.add_child(_show(set.mag))
+		elif k in ["chizh", "filin"]: m.add_child(solid("mag " + k, func(t: Node3D): _gun(t, k, true)))
+		g.add_child(m)
+		g.set_meta("mag", m)
+		g.set_meta("muzzle", set.tip)
+		g.set_meta("sight", set.sight.y + .012)
+		if set.has("fore"): g.set_meta("fore", set.fore)
+		return g
 	g.add_child(solid("gun " + k, func(t: Node3D): _tips[k] = _gun(t, k, false)))
 	var mag := Node3D.new()
 	if k in ["chizh", "filin", "osa", "vyp", "kryazh", "tsaplya"]: mag.add_child(solid("mag " + k, func(t: Node3D): _gun(t, k, true)))
 	g.add_child(mag)
 	g.set_meta("mag", mag)
-	g.set_meta("tip", _tips[k])
+	g.set_meta("muzzle", Vector3(0, .03, _tips[k]))
 	return g
+
+## Рука для вида от первого лица: i = 0 правая, 1 левая. null, если для этого вида бойцов её нет
+static func fp_arm(side: int, n: int, i: int) -> Node3D:
+	if style >= LOOKS.size(): return null
+	var set: Array = LOOKS[style][side]
+	var look: Array = set[n % set.size()]
+	var key := "%s%d" % [look[1] if look[1] else look[0], i]
+	return _show(kit("arms")[key].body) if kit("arms").has(key) else null
+
+## Ставит руку: кисть в точке palm, локоть в сторону elbow
+static func pose_fp(o: Node3D, palm: Vector3, elbow: Vector3) -> void:
+	_bone(o, palm + (elbow - palm).normalized() * ARM, palm, Vector3.RIGHT)
 
 ## Детали оружия: магазин отдельно, остальное отдельно. Возвращает конец ствола
 static func _gun(to: Node3D, k: String, only_mag: bool) -> float:

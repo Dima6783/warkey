@@ -115,6 +115,7 @@ func dress() -> void:
 		var b := Models.fighter(game.side(e), e.i)
 		add_child(b)
 		bodies[e] = b
+	if game.me: rebuild_rig()
 
 func _on_round() -> void:
 	dress()
@@ -134,19 +135,28 @@ func rebuild_rig() -> void:
 	rig.add_child(g)
 	var u := Models.uniform(game.side(me))
 	var hands := [[Vector3(0, -.07, .02), Vector3(.12, -.28, .4)]]
-	if me.cur == 0: hands.append([Vector3(0, -.03, -.36), Vector3(-.26, -.34, .2)])
+	if me.cur == 0: hands.append([g.get_meta("fore", Vector3(0, -.01, -.36)) + Vector3(0, -.02, 0), Vector3(-.26, -.34, .2)])
 	elif me.cur == 1: hands.append([Vector3(-.03, -.08, 0), Vector3(-.28, -.32, .35)])
+	if me.cur == 2: # лезвие видно из-за кисти
+		g.position = Vector3(-.01, .05, -.05)
+		g.rotation = Vector3(.5, .3, 0)
 	rig_gun = g
 	left = null
 	for h in hands:
 		var n := Node3D.new()
 		rig.add_child(n)
-		Models.part(n, Models.ball(), Models.mat("25333a", .9), h[0], Vector3(.075, .085, .1))
-		for f in 4: Models.part(n, Models.cyl(), Models.mat("1d292f", .9), h[0] + Vector3(-.026 + f * .017, .012, -.045), Vector3(.018, .05, .018), Vector3(.9, 0, 0))
-		Models.limb(n, u, h[0] + Vector3(0, 0, .03), h[1], .066)
+		var arm := Models.fp_arm(game.side(me), me.i, 0 if h == hands[0] else 1)
+		if arm:
+			n.add_child(arm)
+			# точка кисти в модели лежит у костяшек, а рукоять должна быть в ладони
+			Models.pose_fp(arm, h[0] + Vector3(.012, 0, .06), h[1] + Vector3(.012, 0, .06))
+		else:
+			Models.part(n, Models.ball(), Models.mat("25333a", .9), h[0], Vector3(.075, .085, .1))
+			for f in 4: Models.part(n, Models.cyl(), Models.mat("1d292f", .9), h[0] + Vector3(-.026 + f * .017, .012, -.045), Vector3(.018, .05, .018), Vector3(.9, 0, 0))
+			Models.limb(n, u, h[0] + Vector3(0, 0, .03), h[1], .066)
 		if h != hands[0]: left = n
 	flash_s = sprite(Color(1.0, .85, .5), .3)
-	flash_s.position = Vector3(0, .03, g.get_meta("tip") - .06)
+	flash_s.position = g.get_meta("muzzle") - Vector3(0, 0, .06)
 	flash_s.visible = false
 	rig.add_child(flash_s)
 	for m in rig.find_children("*", "GeometryInstance3D", true, false): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -372,7 +382,7 @@ func _body(e: Fighter, dt: float) -> void:
 		hand.position = Vector3(.12, .12, -.4)
 		hand.rotation = Vector3(-.7, 0, .3)
 	var right := hand.position + Vector3(0, -.07, .02)
-	var left := hand.position + (Vector3(-.01, -.03, -.3) if long else Vector3(-.04, -.08, .01))
+	var left: Vector3 = hand.position + (b.get_meta("model").get_meta("fore", Vector3(0, -.01, -.3)) + Vector3(-.01, -.02, 0) if long else Vector3(-.04, -.08, .01))
 	if e.cur > 1: left = Vector3(-.2, .12, -.2)
 	if work: left = Vector3(-.1 + sin(game.now * 9.0) * .05, .02, -.42)
 	var r := 0.0
@@ -465,7 +475,7 @@ func _camera(dt: float) -> void:
 	rig.position = (Vector3(.15 + sway + sin(bob) * .011 * b, -.145 - absf(cos(bob)) * .012 * b - swap * .28 - land * .035 - bell * .02, -.47 + kick * (0.0 if melee else .06)) + idle + Vector3(-.16, .05, -.16) * arc) * .35
 	rig.rotation = Vector3(kick * (0.0 if melee else .08) + bell * .32 - swap * .9 - arc * .7, sway * 1.6 + .03 + arc * .7, bell * .42 - sway * 1.2 - sin(bob) * .02 * b)
 	if aim > .01 and SIGHT.has(Data.look(me.gun_id())): # прицел встаёт ровно по центру экрана
-		rig.position = rig.position.lerp(Vector3(sway * .2 + sin(bob) * .002 * b, -SIGHT[Data.look(me.gun_id())] - absf(cos(bob)) * .002 * b, -.36 + kick * .03) * .35, aim)
+		rig.position = rig.position.lerp(Vector3(sway * .2 + sin(bob) * .002 * b, -rig_gun.get_meta("sight", SIGHT[Data.look(me.gun_id())]) - absf(cos(bob)) * .002 * b, -.36 + kick * .03) * .35, aim)
 		rig.rotation = rig.rotation.lerp(Vector3(kick * .012, 0, -sway * .4), aim)
 	# после последнего толчка передёргиваем в конце перезарядки
 	if r > .8: rig.position.z += sin(smoothstep(.8, .95, r) * PI) * .02
