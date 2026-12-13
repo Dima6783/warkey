@@ -96,6 +96,9 @@ func _sky(a: Array) -> void:
 	e.ambient_light_energy = a[4]
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_white = 3.5
+	# без этого при масштабе 1.0 движок складывает свет с тенями иначе, и картинка белеет
+	e.adjustment_enabled = true
+	e.adjustment_saturation = 1.001
 	e.fog_enabled = true
 	e.fog_light_color = Color(a[8])
 	e.fog_density = .0016

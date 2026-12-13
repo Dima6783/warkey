@@ -33,7 +33,7 @@ python server.py
 2. Запустите сервер одним из способов:
    - **Docker:** `docker build -t warkey .`, затем `docker run -d --restart always -p 7777:7777 -v warkey-maps:/app/maps warkey`
    - **Linux без Docker:** положите папку в `/opt/warkey`, файл `warkey.service` в `/etc/systemd/system/` и выполните `systemctl enable --now warkey`
-3. В игре впишите адрес сервера в «Игра по сети». Чтобы он стоял у всех сразу, впишите его в `SHARED_SERVER` в файле `warkey/scripts/data.gd` и соберите игру заново.
+3. В игре впишите адрес сервера в «Игра по сети». Чтобы он стоял у всех новых игроков сразу, впишите его в `SHARED_SERVER` в файле `warkey/scripts/data.gd` и соберите игру заново.
 
 ## Что важно знать
 

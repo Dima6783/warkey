@@ -1,5 +1,9 @@
 # WARKEY
 
+![WARKEY: ключ от боя у тебя](docs/img/banner.jpg)
+
+**Ключ от боя у тебя.** The key to the fight is yours.
+
 Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, Android, LAN and dedicated server, map editor, voice chat. Languages: English, Türkçe, Русский, Українська.
 
 Бесплатный командный шутер 5 на 5 на Godot 4.8: без доната и рекламы, с редактором карт, голосовым чатом и сервером на Python. Языки: русский, английский, турецкий, украинский.
@@ -8,6 +12,7 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 |---|---|
 | `warkey` | проект Godot |
 | `server` | общий сервер и [инструкция к нему](server/README.md) |
+| `docs` | [полная документация](docs/WARKEY.md), её же в PDF можно скачать в [релизах](https://github.com/Dima6783/warkey/releases) |
 | `ci` | сборка для GitHub и GitLab |
 | `brand` | логотип студии LMC |
 | `index.html` | прежняя версия для браузера, только с ботами |
@@ -61,7 +66,7 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 
 На Linux всё делает одна команда: `bash ci/build.sh`. Она сама скачает Godot 4.8, проверит игру и положит архивы в `release`. То же самое запускают GitHub Actions (`.github/workflows/build.yml`) и GitLab CI (`.gitlab-ci.yml`) после каждого изменения. Тег `v1.0` на GitHub создаёт черновик выпуска.
 
-В редакторе Godot: «Проект → Экспорт». APK со своим ключом собирает `sign_android.ps1`, ключ в репозиторий не попадает. Для Android нужны Java (JDK 17) и Android SDK, для iPhone нужен Mac с Xcode и аккаунт разработчика Apple.
+В редакторе Godot: «Проект → Экспорт». Для Android нужны Java (JDK 17), Android SDK и свой ключ подписи, его указывают в настройках экспорта. `sign_android.ps1` делает то же одной командой, но рассчитан на папку `godot-editor` с Godot, Java и SDK внутри: она описана в документации. Для iPhone нужен Mac с Xcode и аккаунт разработчика Apple.
 
 ## Где что менять
 
@@ -76,10 +81,12 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 - `scripts/lang.gd`: переводы
 - `anticheat/my_anticheat.gd`: ваш античит
 
+Пошаговые рецепты (новое оружие, режим, язык, своя карта внутри игры) есть в [документации](docs/WARKEY.md).
+
 ## Лицензия
 
 Код игры и сервера открыт по лицензии [MIT](LICENSE). Godot Engine и его библиотеки распространяются по своим лицензиям, их тексты лежат в архивах игры.
 
 ## Проверки
 
-Проверки лежат в `warkey\tests` и `server\test_server.py`.
+Проверки лежат в `warkey/tests` и `server/test_server.py`.

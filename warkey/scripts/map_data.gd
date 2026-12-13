@@ -9,6 +9,7 @@ const TILES := ".#w123" ## пол, здание, низкая стена, 1–3 
 const MARKS := ".ABTD" ## нет, точка A, точка B, старт атаки, старт защиты
 const THEMES := ["День", "Закат", "Пасмурно", "Ночь"]
 const BUILTIN := ["port", "sklad"]
+const SHIPPED := "res://maps" ## карты JSON из этой папки встраиваются в игру
 const MAX_BYTES := 60000
 
 var id := ""
@@ -18,6 +19,10 @@ var d := 28
 var theme := 0
 var cells := PackedByteArray()
 var marks := PackedByteArray()
+
+## Встроенную карту нельзя перезаписать или удалить из игры
+static func is_builtin(i: String) -> bool:
+	return i in BUILTIN or FileAccess.file_exists(SHIPPED.path_join(i + ".json"))
 
 static func blank(width: int, depth: int) -> MapData:
 	var m := MapData.new()
@@ -167,16 +172,16 @@ func write(path: String) -> bool:
 	return true
 
 func save() -> bool:
-	if id == "" or id in BUILTIN: id = "m%d_%04d" % [int(Time.get_unix_time_from_system()), randi() % 10000]
+	if id == "" or is_builtin(id): id = "m%d_%04d" % [int(Time.get_unix_time_from_system()), randi() % 10000]
 	return write(DIR.path_join(id + ".json"))
 
 static func remove(i: String) -> void:
-	if i.is_valid_filename() and not i in BUILTIN: DirAccess.remove_absolute(DIR.path_join(i + ".json"))
+	if i.is_valid_filename() and not is_builtin(i): DirAccess.remove_absolute(DIR.path_join(i + ".json"))
 
 static func by_id(i: String) -> MapData:
 	if i == "sklad": return sklad()
 	if i != "port" and i.is_valid_filename():
-		var m := read(DIR.path_join(i + ".json"))
+		var m := read((SHIPPED if is_builtin(i) else DIR).path_join(i + ".json"))
 		if m:
 			m.id = i
 			return m
@@ -185,13 +190,14 @@ static func by_id(i: String) -> MapData:
 ## Все карты: встроенные, затем свои
 static func all() -> Array[MapData]:
 	var o: Array[MapData] = [port(), sklad()]
-	var files := DirAccess.get_files_at(DIR) if DirAccess.dir_exists_absolute(DIR) else PackedStringArray()
-	for f in files:
-		if f.get_extension() != "json": continue
-		var m := read(DIR.path_join(f))
-		if m:
-			m.id = f.get_basename()
-			o.append(m)
+	for dir in [SHIPPED, DIR]:
+		if not DirAccess.dir_exists_absolute(dir): continue
+		for f in DirAccess.get_files_at(dir):
+			if f.get_extension() != "json" or (dir == DIR and is_builtin(f.get_basename())): continue
+			var m := read(dir.path_join(f))
+			if m:
+				m.id = f.get_basename()
+				o.append(m)
 	return o
 
 # ---------- встроенные карты ----------

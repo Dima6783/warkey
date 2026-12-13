@@ -1,0 +1,28 @@
+# Тег вида docs-1.0 публикует документацию отдельным выпуском: PDF и набор для модификаций.
+name: docs
+
+on:
+  push:
+    tags: ["docs-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#docs-}"
+          mkdir out
+          cp docs/WARKEY.pdf "out/WARKEY-$version-docs.pdf"
+          # весь проект одним архивом, документация внутри в папке docs
+          git archive --format=zip --prefix="warkey-modkit-$version/" -o "out/WARKEY-$version-modkit.zip" HEAD
+          (cd out && sha256sum * > SHA256.txt)
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --latest=false \
+            --title "WARKEY $version: документация и набор для модификаций" --notes-file .github/docs-release.md

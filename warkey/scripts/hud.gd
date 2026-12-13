@@ -603,7 +603,7 @@ func _build_menu() -> void:
 	v.add_theme_constant_override("separation", 14)
 	m.add_child(v)
 	ui.title = label(v, "WARKEY", 76)
-	ui.sub = label(v, "Пять на пять в старом соляном порту. Заложи заряд или не дай его взорвать.", 19)
+	ui.sub = label(v, "Ключ от боя у тебя. Заложи заряд или не дай его взорвать.", 19)
 	ui.sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var g := GridContainer.new()
 	g.columns = 2

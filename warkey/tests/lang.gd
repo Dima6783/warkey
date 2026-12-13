@@ -20,7 +20,7 @@ func _check() -> void:
 	var bad := 0
 	var font := ThemeDB.fallback_font
 	for s in Lang.T:
-		if Lang.T[s].size() != 3: print("Не три перевода: ", s); bad += 1
+		if Lang.T[s].size() != Lang.IDS.size() - 1: print("Не хватает перевода: ", s); bad += 1
 		for x in Lang.T[s]:
 			if _specs(x) != _specs(s): print("Подстановки: ", s, " -> ", x); bad += 1
 			if x.begins_with(" ") != s.begins_with(" ") or x.ends_with(" ") != s.ends_with(" "): print("Пробелы: ", s); bad += 1
@@ -58,13 +58,13 @@ func _run() -> void:
 	m.splash.finish()
 	var h = m.hud
 	var keep: Dictionary = h.opt.duplicate(true)
-	for i in range(1, 5):
+	for i in range(1, Lang.NAMES.size()):
 		var id: String = Lang.IDS[i - 1]
 		Lang.use(i)
 		h._say_names()
 		h._binds()
 		h.opt.map = "port"
-		h.show_menu("WARKEY", "Пять на пять в старом соляном порту. Заложи заряд или не дай его взорвать.", false)
+		h.show_menu("WARKEY", "Ключ от боя у тебя. Заложи заряд или не дай его взорвать.", false)
 		var tabs: Node = h.ui.set_p.get_child(0).get_child(1)
 		h.ui.set_p.visible = true
 		for t in 5:

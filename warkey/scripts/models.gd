@@ -91,6 +91,7 @@ static func limb(g: Node3D, m: Material, a: Vector3, b: Vector3, w: float) -> vo
 static var _tips := {} # где кончается ствол
 
 static func gun(k: String) -> Node3D:
+	k = Data.look(k)
 	var g := Node3D.new()
 	g.add_child(solid("gun " + k, func(t: Node3D): _tips[k] = _gun(t, k, false)))
 	var mag := Node3D.new()

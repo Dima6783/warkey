@@ -24,6 +24,7 @@ func _ready() -> void:
 	hud.voice = voice
 	voice.send = func(d): net.speak(d, int(hud.opt.voice_to) == 1)
 	voice.problem.connect(hud.voice_problem)
+	net.seat_changed.connect(func(i): voice.hush(i, false))
 	net.voice.connect(func(who, d): if int(hud.opt.voice): voice.hear(who, d))
 	view.setup(game)
 	hud.setup(game, view, net)
@@ -35,7 +36,7 @@ func _ready() -> void:
 	net.closed.connect(_closed)
 	hud.left_room.connect(func(): _closed("Вы вышли из комнаты"))
 	game.sound.connect(func(id, p, own): sfx.play(id, p, own))
-	game.shot.connect(func(e, k, _ends): sfx.play(k, e.pos, e == game.me))
+	game.shot.connect(func(e, k, _ends): sfx.play(Data.look(k), e.pos, e == game.me))
 	game.boom.connect(func(p, _r): sfx.play("boom", p, false))
 	game.hit_mark.connect(func(h): sfx.play("head" if h else "hit"))
 	game.hurt_me.connect(func(_y): sfx.play("hurt"))

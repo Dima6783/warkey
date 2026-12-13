@@ -456,8 +456,8 @@ func _camera(dt: float) -> void:
 	var arc := sin(cut * PI)
 	rig.position = (Vector3(.15 + sway + sin(bob) * .011 * b, -.145 - absf(cos(bob)) * .012 * b - swap * .28 - land * .035 - bell * .02, -.47 + kick * (0.0 if melee else .06)) + idle + Vector3(-.16, .05, -.16) * arc) * .35
 	rig.rotation = Vector3(kick * (0.0 if melee else .08) + bell * .32 - swap * .9 - arc * .7, sway * 1.6 + .03 + arc * .7, bell * .42 - sway * 1.2 - sin(bob) * .02 * b)
-	if aim > .01 and SIGHT.has(me.gun_id()): # прицел встаёт ровно по центру экрана
-		rig.position = rig.position.lerp(Vector3(sway * .2 + sin(bob) * .002 * b, -SIGHT[me.gun_id()] - absf(cos(bob)) * .002 * b, -.36 + kick * .03) * .35, aim)
+	if aim > .01 and SIGHT.has(Data.look(me.gun_id())): # прицел встаёт ровно по центру экрана
+		rig.position = rig.position.lerp(Vector3(sway * .2 + sin(bob) * .002 * b, -SIGHT[Data.look(me.gun_id())] - absf(cos(bob)) * .002 * b, -.36 + kick * .03) * .35, aim)
 		rig.rotation = rig.rotation.lerp(Vector3(kick * .012, 0, -sway * .4), aim)
 	# после последнего толчка передёргиваем в конце перезарядки
 	if r > .8: rig.position.z += sin(smoothstep(.8, .95, r) * PI) * .02

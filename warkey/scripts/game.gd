@@ -283,6 +283,7 @@ func _respawn(e: Fighter) -> void:
 	e.safe = now + 1.5
 	e.yaw = yaw_to(e.pos, grid.middle())
 	_dm_gear(e)
+	if ac and e == me: ac.last = {} # возрождение не скачок и не лечение
 	fire("eq", [e.idx])
 
 func _win(s: int, why: String) -> void:

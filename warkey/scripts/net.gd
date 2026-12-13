@@ -11,6 +11,7 @@ signal hosting_started
 signal joined
 signal closed(text: String)
 signal notice(text: String)
+signal seat_changed(idx: int) # место занял или покинул человек
 signal voice(who: int, data: PackedByteArray) # кто-то говорит
 
 const PROTOCOL := 3
@@ -294,6 +295,7 @@ func _seat(id: int, name: String) -> void:
 				e.tg = null
 				e.clear_input()
 				names[id] = name
+				seat_changed.emit(e.idx)
 				_send(["w", e.idx, game.mode.n, game.grid.map.to_dict()], id)
 				notice.emit(Lang.t("%s в игре") % name)
 				return
@@ -464,7 +466,8 @@ func _apply(m: Array) -> void:
 		var born := (f & 1) > 0 and not e.alive
 		e.alive = f & 1
 		e.absent = f & 256
-		e.human = not (f & 768)
+		if e.human != ((f & 768) == 0) or (e.human and e.name != a[23]): seat_changed.emit(e.idx)
+		e.human = (f & 768) == 0
 		e.helm = f & 2
 		e.kit = f & 4
 		e.he = f & 8

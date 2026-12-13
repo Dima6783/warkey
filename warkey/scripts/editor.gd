@@ -481,7 +481,7 @@ func _panel(kind: String) -> void:
 			for m in MapData.all():
 				var h := HBoxContainer.new()
 				l.add_child(h)
-				var own := not m.id in MapData.BUILTIN
+				var own := not MapData.is_builtin(m.id)
 				var b := _btn(h, "%s, %d × %d%s" % [Lang.t(m.name), m.w, m.d, "" if own else Lang.t(" (копия встроенной)")], func():
 					if not own:
 						m.id = ""

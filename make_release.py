@@ -14,9 +14,11 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
 GAME = ROOT / "warkey"
-SKIP = {".godot", "__pycache__", "maps"}
+SKIP = {".godot", "__pycache__"}
 
 HOWTO = """WARKEY {v}
+Ключ от боя у тебя.
+
 Бесплатный командный шутер 5 на 5. Без доната и без рекламы.
 Открытый код, лицензия MIT.
 
@@ -29,16 +31,19 @@ Android: откройте APK на телефоне и разрешите уст
 Язык: правый верхний угол меню. Голос: держите V, на телефоне кнопку «Голос».
 
 ENGLISH
+The key to the fight is yours.
 Free 5 on 5 team shooter. Open source, MIT license.
 Windows: unzip and run Warkey.exe. Linux: unpack and run ./Warkey.x86_64. Android 7+: open the APK and allow installation.
 Multiplayer: everyone needs the same game version. One player picks "Create on local network", the others pick "Find rooms". Voice chat: hold V.
 
 TÜRKÇE
+Savaşın anahtarı sende.
 Ücretsiz 5'e 5 takım nişancı oyunu. Açık kaynak, MIT lisansı.
 Windows: arşivi aç ve Warkey.exe'yi çalıştır. Linux: arşivi aç ve ./Warkey.x86_64'ü çalıştır. Android 7+: APK'yı aç ve yüklemeye izin ver.
 Çok oyunculu: herkeste aynı oyun sürümü olmalı. Bir oyuncu "Yerel ağda oluştur", diğerleri "Oda bul" seçer. Sesli sohbet: V tuşunu basılı tut.
 
 УКРАЇНСЬКА
+Ключ від бою в тебе.
 Безкоштовний командний шутер 5 на 5. Відкритий код, ліцензія MIT.
 Windows: розпакуйте архів і запустіть Warkey.exe. Linux: розпакуйте й запустіть ./Warkey.x86_64. Android 7+: відкрийте APK і дозвольте встановлення.
 Гра в мережі: у всіх має бути однакова версія гри. Один гравець натискає «Створити локально», решта «Знайти кімнати». Голосовий чат: тримайте V.
@@ -73,7 +78,7 @@ func _init():
 
 def tree(folder):
     for p in sorted(folder.rglob("*")):
-        if p.is_file() and not SKIP & set(p.relative_to(folder).parts) and p.name != "server.json":
+        if p.is_file() and not SKIP & set(p.relative_to(folder).parts) and p.name != "server.json" and (ROOT / "server" / "maps") not in p.parents:
             yield p
 
 
@@ -116,10 +121,10 @@ def main():
             z.write(p, "server/" + p.relative_to(ROOT / "server").as_posix())
         z.writestr("server/LICENSE", mit)
     with zipfile.ZipFile(out / (base + "source.zip"), "w", zipfile.ZIP_DEFLATED) as z:
-        for folder in (GAME, ROOT / "server"):
+        for folder in (GAME, ROOT / "server", ROOT / "docs"):
             for p in tree(folder):
                 z.write(p, p.relative_to(ROOT).as_posix())
-        for name in ("README.md", "LICENSE", "make_release.py", "ci/build.sh"):
+        for name in ("README.md", "LICENSE", "make_release.py", "ci/build.sh", "sign_android.ps1"):
             z.write(ROOT / name, name)
 
     files = sorted(p for p in out.iterdir() if p.name.startswith(base))

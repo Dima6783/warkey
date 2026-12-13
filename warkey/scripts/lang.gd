@@ -124,7 +124,7 @@ const T := {
 	"Всё бесплатно": ["Everything is free", "Her şey bedava", "Усе безкоштовно"],
 	"уже есть": ["owned", "sende var", "вже є"],
 	# меню
-	"Пять на пять в старом соляном порту. Заложи заряд или не дай его взорвать.": ["Five on five in an old salt port. Plant the charge or stop it from going off.", "Eski tuz limanında beşe beş. Patlayıcıyı kur ya da patlamasını engelle.", "П'ять на п'ять у старому соляному порту. Заклади заряд або не дай його підірвати."],
+	"Ключ от боя у тебя. Заложи заряд или не дай его взорвать.": ["The key to the fight is yours. Plant the charge or stop it from going off.", "Savaşın anahtarı sende. Patlayıcıyı kur ya da patlamasını engelle.", "Ключ від бою в тебе. Заклади заряд або не дай його підірвати."],
 	"Режим": ["Mode", "Mod", "Режим"],
 	"Карта": ["Map", "Harita", "Карта"],
 	"Боты": ["Bots", "Botlar", "Боти"],

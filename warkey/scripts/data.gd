@@ -2,6 +2,7 @@ class_name Data
 ## Баланс игры. Меняйте числа здесь.
 ## dmg урон, pen доля урона сквозь броню, rpm выстрелов в минуту, rl перезарядка (с),
 ## sp разброс стоя, mv добавка на бегу, rv/rh отдача вверх и вбок, fall спад урона на 25 м.
+## Для нового оружия look: чьи модель и звук взять, например look="vyp".
 
 const WP := {
 	"chizh": {n="Чиж", d="Точный первый выстрел", slot=1, price=0, dmg=27.0, pen=.5, rpm=380.0, mag=15, res=60, rl=1.9, sp=.004, mv=.02, rv=.016, rh=.004, fall=.82, spd=1.0, rew=300},
@@ -36,6 +37,10 @@ const PHRASES := ["Идём на A", "Идём на B", "Нужна помощь
 
 ## Адрес общего сервера: впишите свой, и он будет у всех игроков по умолчанию
 const SHARED_SERVER := "127.0.0.1:7777"
+
+## Чья модель и чей звук у оружия
+static func look(k: String) -> String:
+	return WP[k].get("look", k)
 
 static func item(k: String) -> Dictionary:
 	return WP[k] if WP.has(k) else GEAR[k]
