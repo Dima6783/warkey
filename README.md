@@ -10,9 +10,9 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 
 ## Скачать / Download
 
-[![Скачать для Android](docs/img/get-android.svg)](https://github.com/Dima6783/warkey/releases/download/v1.4/Warkey-1.4-android.apk) [![Скачать для Windows](docs/img/get-windows.svg)](https://github.com/Dima6783/warkey/releases/download/v1.4/Warkey-1.4-windows-setup.exe) [![Скачать для Linux](docs/img/get-linux.svg)](https://github.com/Dima6783/warkey/releases/download/v1.4/Warkey-1.4-linux.tar.gz)
+[![Скачать для Android](docs/img/get-android.svg)](https://github.com/Dima6783/warkey/releases/download/v1.5/Warkey-1.5-android.apk) [![Скачать для Windows](docs/img/get-windows.svg)](https://github.com/Dima6783/warkey/releases/download/v1.5/Warkey-1.5-windows-setup.exe) [![Скачать для Linux](docs/img/get-linux.svg)](https://github.com/Dima6783/warkey/releases/download/v1.5/Warkey-1.5-linux.tar.gz)
 
-[Windows без установки](https://github.com/Dima6783/warkey/releases/download/v1.4/Warkey-1.4-windows.zip) · [Debian и Ubuntu](https://github.com/Dima6783/warkey/releases/download/v1.4/Warkey-1.4-linux.deb) · [Сервер](https://github.com/Dima6783/warkey/releases/tag/server-1.4)
+[Windows без установки](https://github.com/Dima6783/warkey/releases/download/v1.5/Warkey-1.5-windows.zip) · [Debian и Ubuntu](https://github.com/Dima6783/warkey/releases/download/v1.5/Warkey-1.5-linux.deb) · [Сервер](https://github.com/Dima6783/warkey/releases/tag/server-1.5)
 
 [Сайт игры](https://dima6783.github.io/warkey/) · [Все файлы](https://github.com/Dima6783/warkey/releases) · [Документация](docs/WARKEY.md)
 
@@ -21,7 +21,7 @@ Free and open source 5 on 5 team shooter made with Godot 4.8: Windows, Linux, An
 | Папка | Что внутри |
 |---|---|
 | `warkey` | проект Godot |
-| `server` | общий сервер, [инструкция](server/README.md) и [готовый архив 1.4](https://github.com/Dima6783/warkey/releases/tag/server-1.4). На Linux ставится командой `sudo bash install.sh` |
+| `server` | общий сервер, [инструкция](server/README.md) и [готовый архив 1.5](https://github.com/Dima6783/warkey/releases/tag/server-1.5). На Linux ставится командой `sudo bash install.sh` |
 | `servers` | каталог серверов: [как разместить свой](docs/WARKEY.md#разместить-сервер-в-каталоге) |
 | `site` | страница проекта со списком серверов и трейлером |
 | `docs` | [полная документация](docs/WARKEY.md), её же в PDF можно скачать в [релизах](https://github.com/Dima6783/warkey/releases) |
