@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Проверяет игру и собирает её для Linux и Windows. Работает в GitHub Actions, GitLab CI и на любом Linux x86_64.
-# Нужны: curl, unzip, python3, fontconfig. Запуск из корня проекта: bash ci/build.sh [версия]
+# Нужны: curl, unzip, python3, fontconfig. Для установщиков: nsis и dpkg-deb, без них выйдут только архивы.
+# Запуск из корня проекта: bash ci/build.sh [версия]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${1:-1.3}"
+VERSION="${1:-1.4}"
 GODOT_VERSION="4.8-stable"
 CACHE="$PWD/.godot-ci"
 URL="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION"
@@ -34,6 +35,7 @@ echo "== Проверки"
 "$GODOT" --headless --path warkey --import
 "$GODOT" --headless --path warkey --script res://tests/people.gd
 "$GODOT" --headless --path warkey --script res://tests/voice.gd
+"$GODOT" --headless --path warkey --script res://tests/room.gd
 timeout 600 "$GODOT" --headless --path warkey --script res://tests/sim.gd 2>&1 | tee "$CACHE/sim.log"
 if grep -qE "$BAD" "$CACHE/sim.log"; then echo "Проверка матчей не прошла"; exit 1; fi
 

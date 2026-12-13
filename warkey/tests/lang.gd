@@ -78,7 +78,10 @@ func _run() -> void:
 		h._rooms()
 		await _snap(id + "_net")
 		_fit(id)
-		h.ui.net_p.visible = false
+		h._new_room(true)
+		await _snap(id + "_room")
+		_fit(id)
+		h.ui.room_p.visible = false
 		m._open_editor()
 		m.editor.map = MapEditor._room(32, 28)
 		m.editor._refresh()

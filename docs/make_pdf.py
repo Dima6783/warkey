@@ -86,7 +86,7 @@ def build(pages):
     cover = ('<section class="cover"><img class="art" src="img/cover.jpg"><div class="name">WARKEY</div>'
              '<div class="slogan">Ключ от боя у тебя.</div>'
              '<div class="what">Полная документация: игра, карты, модификации, код, сеть, античит и свой сервер</div>'
-             '<div class="ver">Версия 1.3, лицензия MIT<br>github.com/Dima6783/warkey</div>'
+             '<div class="ver">Версия 1.4, лицензия MIT<br>github.com/Dima6783/warkey</div>'
              '<img class="lmc" src="../brand/lmc-logo-transparent.svg"></section>')
     start, rest = body.split("<h2", 1)
     return (f'<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>WARKEY: полная документация</title><style>{CSS}</style></head>'

@@ -25,6 +25,7 @@ var opt := {bots = 1, side = 1, sens = 10.0, vol = 7.0, mode = 0, name = "", ser
 var stat := {matches = 0, wins = 0, kills = 0, deaths = 0, heads = 0}
 var net: Net
 var voice: Voice
+var room_local := true # новая комната: в своей сети или на сервере
 const CROSS := ["f6f2e9", "7cff6b", "ffe14d", "ff5bd0"]
 var ui := {} # именованные узлы
 var root := Control.new()
@@ -647,11 +648,13 @@ func _build_menu() -> void:
 	v.add_child(h2)
 	ui.net_b = button(h2, "Игра по сети", func():
 		ui.set_p.visible = false
+		ui.room_p.visible = false
 		ui.net_p.visible = not ui.net_p.visible
 		if ui.net_p.visible: _search())
 	ui.net_b.visible = not OS.has_feature("web") # в браузере нет обычных TCP-соединений
 	button(h2, "Настройки", func():
 		ui.net_p.visible = false
+		ui.room_p.visible = false
 		ui.set_p.visible = not ui.set_p.visible)
 	ui.ed = button(h2, "Редактор карт", func(): editor_pressed.emit())
 	# язык под рукой, чтобы его нашёл и тот, кто не читает по-русски
@@ -714,6 +717,7 @@ func show_menu(title: String, sub: String, can_resume: bool) -> void:
 	for k in ["mode", "map", "bots", "side"]: ui["m_" + k].disabled = net.online()
 	_players()
 	ui.net_p.visible = false
+	ui.room_p.visible = false
 	ui.set_p.visible = false
 	_show_stat()
 	_save()
@@ -800,17 +804,6 @@ func _build_side(m: Control) -> void:
 		_save())
 	label(g, "Пароль комнаты", 18)
 	ui.pw = _edit(g, "", "если нужен", 32)
-	label(g, "Боты в комнате", 18)
-	var nb := OptionButton.new()
-	for s in ["Без ботов, только люди", "Боты на свободных местах"]: nb.add_item(s)
-	nb.selected = clampi(int(opt.net_bots), 0, 1)
-	for s in ["normal", "hover", "pressed"]: nb.add_theme_stylebox_override(s, sb(SEA))
-	nb.custom_minimum_size = Vector2(0, 46)
-	nb.add_theme_font_size_override("font_size", 18)
-	nb.item_selected.connect(func(i: int):
-		opt.net_bots = i
-		_save())
-	g.add_child(nb)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	v.add_child(h)
@@ -823,11 +816,8 @@ func _build_side(m: Control) -> void:
 	h = HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	v.add_child(h)
-	button(h, "Создать на сервере", func():
-		browsing = false
-		ui.net_s.text = "Создаю комнату..."
-		net.create(opt.server, _room_info()), true).add_theme_font_size_override("font_size", 19)
-	button(h, "Создать в своей сети", func(): net.create_local(_room_info()), true).add_theme_font_size_override("font_size", 19)
+	button(h, "Создать на сервере", func(): _new_room(false), true).add_theme_font_size_override("font_size", 19)
+	button(h, "Создать в своей сети", func(): _new_room(true), true).add_theme_font_size_override("font_size", 19)
 	ui.net_s = label(v, "", 17, Color("ffd28a"))
 	ui.net_s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var sc := ScrollContainer.new()
@@ -849,6 +839,7 @@ func _build_side(m: Control) -> void:
 		_line([[t, SALT]], false)
 		_players())
 
+	_build_room(m)
 	v = _side_panel(m, "Настройки")
 	ui.set_p = v.get_parent()
 	var tabs := HBoxContainer.new()
@@ -1089,9 +1080,83 @@ func _build_arrange(m: Control) -> void:
 		_save()
 		c.queue_redraw())
 
+# ---------- новая комната ----------
+const ROOM := [["Режим", "mode"], ["Карта", "map"], ["Боты", "net_bots"], ["Начать за", "side"]]
+
+## Выбор перед боем: режим, карта, боты и их уровень
+func _build_room(m: Control) -> void:
+	var v := _side_panel(m, "Новая комната")
+	ui.room_p = v.get_parent()
+	ui.room_w = label(v, "", 16, Color(SALT, .8))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 16)
+	g.add_theme_constant_override("v_separation", 8)
+	v.add_child(g)
+	for a in ROOM:
+		label(g, a[0], 18)
+		var o := OptionButton.new()
+		for s in ["normal", "hover", "pressed"]: o.add_theme_stylebox_override(s, sb(SEA))
+		o.custom_minimum_size = Vector2(0, 46)
+		o.clip_text = true
+		o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		o.add_theme_font_size_override("font_size", 18)
+		o.item_selected.connect(func(i: int):
+			if a[1] == "net_bots": opt.net_bots = i
+			else: # те же настройки, что слева в меню
+				ui["m_" + a[1]].selected = i
+				ui["m_" + a[1]].item_selected.emit(i)
+			_room_hint()
+			_save())
+		g.add_child(o)
+		ui["r_" + a[1]] = o
+	for s in ["Без ботов, только люди", "Новички", "Обычные", "Опытные"]: ui.r_net_bots.add_item(s)
+	label(g, "Пароль комнаты", 18)
+	ui.r_pw = _edit(g, "", "если нужен", 32)
+	ui.room_d = label(v, "", 16, Color("ffd28a"))
+	ui.room_d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ui.room_d.custom_minimum_size = Vector2(0, 48)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	v.add_child(h)
+	button(h, "Создать комнату", _create_room, true)
+	button(h, "Назад", func():
+		ui.room_p.visible = false
+		ui.net_p.visible = true)
+
+func _new_room(local: bool) -> void:
+	room_local = local
+	ui.room_w.text = "В своей сети: друзья в той же Wi-Fi найдут комнату сами" if local else Lang.t("На сервере %s") % opt.server
+	for a in ROOM:
+		if a[1] == "net_bots": continue
+		var o: OptionButton = ui["r_" + a[1]]
+		var from: OptionButton = ui["m_" + a[1]]
+		o.clear()
+		for i in from.item_count:
+			o.add_item(from.get_item_text(i))
+			o.set_item_auto_translate_mode(i, from.get_item_auto_translate_mode(i))
+		o.selected = from.selected
+	ui.r_net_bots.selected = clampi(int(opt.net_bots), 0, 3)
+	_room_hint()
+	ui.net_p.visible = false
+	ui.room_p.visible = true
+
+func _room_hint() -> void:
+	ui.room_d.text = "Боты займут свободные места и уступят их людям." if int(opt.net_bots) else ("Бой начнётся сразу, люди смогут входить по ходу." if Data.MODE_IDS[int(opt.mode)] == "dm" else "Бой начнётся, когда в обеих командах будут люди.")
+
+func _create_room() -> void:
+	ui.room_p.visible = false
+	ui.net_p.visible = true
+	if room_local:
+		net.create_local(_room_info())
+		return
+	browsing = false
+	ui.net_s.text = "Создаю комнату..."
+	net.create(opt.server, _room_info())
+
 # ---------- комнаты ----------
 func _room_info() -> Dictionary:
-	return {name = Lang.t("Комната %s") % opt.name, player = opt.name, mode = Data.MODE_IDS[int(opt.mode)], password = ui.pw.text, map = MapData.by_id(opt.map).name, bots = int(opt.net_bots) == 1}
+	return {name = Lang.t("Комната %s") % opt.name, player = opt.name, mode = Data.MODE_IDS[int(opt.mode)], password = ui.r_pw.text, map = MapData.by_id(opt.map).name, bots = int(opt.net_bots) > 0}
 
 func _search() -> void:
 	listing = false

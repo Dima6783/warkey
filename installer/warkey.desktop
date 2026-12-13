@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=WARKEY
+GenericName=Team shooter
+GenericName[ru]=Командный шутер
+GenericName[uk]=Командний шутер
+GenericName[tr]=Takım nişancı oyunu
+Comment=Free 5 on 5 team shooter
+Comment[ru]=Бесплатный командный шутер 5 на 5
+Comment[uk]=Безкоштовний командний шутер 5 на 5
+Comment[tr]=Ücretsiz 5'e 5 takım nişancı oyunu
+Exec=/usr/games/warkey
+Icon=warkey
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=shooter;fps;multiplayer;lan;

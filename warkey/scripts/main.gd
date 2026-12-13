@@ -80,11 +80,11 @@ func play(fresh: bool) -> void:
 		_enter()
 		return
 	var level := mini(int(hud.opt.bots), 2) if int(hud.opt.bots) < 3 else 1
+	if net.state == "host": level = clampi(int(hud.opt.net_bots) - 1, 0, 2) # в комнате уровень свой: 0 без ботов, дальше по силе
 	game.dif = Data.DIF[level]
 	game.my_name = hud.opt.name if net.online() else "Вы"
 	if fresh or not started:
-		# в комнате ботов нет, пока ведущий сам их не включит
-		game.bots_on = int(hud.opt.net_bots) == 1 if net.state == "host" else int(hud.opt.bots) < 3
+		game.bots_on = int(hud.opt.net_bots) > 0 if net.state == "host" else int(hud.opt.bots) < 3
 		_use_map(MapData.by_id(hud.opt.map))
 		game.new_match(int(hud.opt.side), level, Data.MODE_IDS[int(hud.opt.mode)])
 	_enter()

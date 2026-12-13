@@ -28,7 +28,7 @@ import socket
 import struct
 import time
 
-VERSION = "1.3.1"
+VERSION = "1.4"
 PROTOCOL = 3
 MAX_FRAME = 64 * 1024
 MAX_PLAYERS = 10

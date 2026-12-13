@@ -22,11 +22,20 @@ jobs:
         with:
           path: .godot-ci
           key: godot-4.8-stable-v1
+      - name: Installers
+        run: sudo apt-get update -qq && sudo apt-get install -yqq nsis
       - name: Build
         run: |
-          version=1.3
+          version=1.4
           if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
           bash ci/build.sh "$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Try the Linux package and the server installer
+        run: |
+          sudo apt-get install -yqq "./release/v$VERSION/Warkey-$VERSION-linux.deb"
+          timeout 60 warkey --headless --quit-after 100
+          desktop-file-validate /usr/share/applications/warkey.desktop || true
+          bash ci/test_server_install.sh "release/v$VERSION/Warkey-$VERSION-server-linux.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: warkey

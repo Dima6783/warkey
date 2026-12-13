@@ -14,7 +14,7 @@ python server.py
 
 ## Обновление
 
-Остановите сервер (Ctrl+C), замените `server.py` новым и запустите снова. Настройки `server.json` и папка карт `maps` остаются как были. Игроки с версиями 1.1, 1.2 и 1.3 могут заходить на один сервер, если у них совпадает протокол.
+Остановите сервер (Ctrl+C), замените `server.py` новым и запустите снова. Настройки `server.json` и папка карт `maps` остаются как были. Игроки с версиями от 1.1 до 1.4 могут заходить на один сервер, если у них совпадает протокол.
 
 ## Настройки
 
@@ -35,12 +35,37 @@ python server.py
 
 Любую настройку можно задать переменной среды, например `WARKEY_PORT=9000` или `WARKEY_UPLOAD_PASSWORD=...`.
 
+## Установка на Linux
+
+### Одной командой: Debian, Ubuntu, Fedora и другие с systemd
+
+```bash
+tar xzf Warkey-1.4-server-linux.tar.gz
+cd server
+sudo bash install.sh
+```
+
+Скрипт спросит имя сервера, порт, число комнат и пароль для загрузки карт, включит автозапуск и предложит открыть порт в брандмауэре `ufw` или `firewalld`. Потом сервером управляет команда `warkey-server`:
+
+| Команда | Что делает |
+|---|---|
+| `warkey-server status` | работает ли сервер и по какому адресу |
+| `sudo warkey-server config` | задать настройки заново |
+| `warkey-server log` | журнал, выход Ctrl+C |
+| `sudo warkey-server restart` | перезапустить |
+| `sudo warkey-server stop` и `start` | остановить и запустить |
+| `sudo warkey-server remove` | удалить сервер. Карты и настройки останутся |
+
+Чтобы обновить сервер, распакуйте новый архив и снова выполните `sudo bash install.sh`: настройки и карты сохранятся. Без вопросов: `sudo bash install.sh --yes`.
+
+Настройки лежат в `/etc/warkey/server.json`, карты в `/var/lib/warkey`.
+
 ## Сервер в интернете
 
 1. Арендуйте машину с публичным адресом и откройте на ней порт TCP 7777.
 2. Запустите сервер одним из способов:
    - **Docker:** `docker build -t warkey .`, затем `docker run -d --restart always -p 7777:7777 -v warkey-maps:/app/maps warkey`
-   - **Linux без Docker:** положите папку в `/opt/warkey`, файл `warkey.service` в `/etc/systemd/system/` и выполните `systemctl enable --now warkey`
+   - **Linux без Docker:** `sudo bash install.sh`, подробности выше
 3. В игре впишите адрес сервера в «Игра по сети». Чтобы он стоял у всех новых игроков сразу, впишите его в `SHARED_SERVER` в файле `warkey/scripts/data.gd` и соберите игру заново.
 
 ## Что важно знать

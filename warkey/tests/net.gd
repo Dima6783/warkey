@@ -31,7 +31,7 @@ func _run() -> void:
 	m.hud.opt.touch_ui = 1
 	m.hud.opt.map = "sklad"
 	m.hud.opt.bots = 3 if local else 1
-	m.hud.opt.net_bots = 0 if local else 1
+	m.hud.opt.net_bots = 0 if local else 2
 	m.hud.opt.voice = 0 # микрофон в проверке не нужен, голос заменяет тон
 	m.hud.opt.voice_to = 1
 	m.net.voice.connect(func(who, d):

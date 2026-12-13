@@ -1,6 +1,7 @@
-"""Собирает папку выпуска: python make_release.py 1.3
+"""Собирает папку выпуска: python make_release.py 1.4
 
-Берёт готовые сборки из builds, складывает архивы в release/v1.0 и считает контрольные суммы.
+Берёт готовые сборки из builds, складывает архивы в release/v1.4 и считает контрольные суммы.
+Если есть makensis и dpkg-deb, собирает ещё установщик для Windows и пакет .deb для Linux.
 """
 import hashlib
 import io
@@ -10,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -22,8 +24,8 @@ HOWTO = """WARKEY {v}
 Бесплатный командный шутер 5 на 5. Без доната и без рекламы.
 Открытый код, лицензия MIT.
 
-Windows: распакуйте архив и запустите Warkey.exe.
-Linux:   распакуйте архив и запустите ./Warkey.x86_64
+Windows: запустите установщик windows-setup.exe или распакуйте архив и запустите Warkey.exe.
+Linux:   установите пакет .deb или распакуйте архив и запустите ./Warkey.x86_64
 Android: откройте APK на телефоне и разрешите установку из этого источника. Нужен Android 7 или новее.
 
 Игра по сети: всем нужна одна и та же версия игры.
@@ -82,8 +84,39 @@ def tree(folder):
             yield p
 
 
+def installers(out, base, version):
+    """Установщик Windows и пакет .deb. Не хватает программы: пропускаем и говорим об этом."""
+    pack = ROOT / "installer"
+    if shutil.which("makensis"):
+        subprocess.run(["makensis", "-V2", "-INPUTCHARSET", "UTF8", f"-DVERSION={version}", f"-DOUT={out / (base + 'windows-setup.exe')}", str(pack / "windows.nsi")], check=True)
+    else:
+        print("makensis нет, выпуск будет без установщика Windows")
+    if not shutil.which("dpkg-deb"):
+        print("dpkg-deb нет, выпуск будет без пакета .deb")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "deb"
+
+        def put(source, target, mode=0o644):
+            p = root / target
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(source if isinstance(source, bytes) else source.read_bytes())
+            p.chmod(mode)
+        put(ROOT / "builds/linux/Warkey.x86_64", "usr/lib/warkey/Warkey.x86_64", 0o755)
+        put(b"#!/bin/sh\nexec /usr/lib/warkey/Warkey.x86_64 \"$@\"\n", "usr/games/warkey", 0o755)
+        put(pack / "warkey.desktop", "usr/share/applications/warkey.desktop")
+        put(GAME / "icon.svg", "usr/share/icons/hicolor/scalable/apps/warkey.svg")
+        put((ROOT / "LICENSE").read_bytes() + b"\n\n" + licenses(), "usr/share/doc/warkey/copyright")
+        size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file()) // 1024
+        put((pack / "control").read_text(encoding="utf-8").format(version=version, size=size).encode(), "DEBIAN/control")
+        for p in [root, *root.rglob("*")]:
+            if p.is_dir():
+                p.chmod(0o755)
+        subprocess.run(["dpkg-deb", "--root-owner-group", "-Zxz", "--build", str(root), str(out / (base + "linux.deb"))], check=True)
+
+
 def main():
-    version = sys.argv[1] if len(sys.argv) > 1 else "1.3"
+    version = sys.argv[1] if len(sys.argv) > 1 else "1.4"
     out = ROOT / "release" / ("v" + version)
     out.mkdir(parents=True, exist_ok=True)
     for old in out.iterdir():
@@ -123,8 +156,17 @@ def main():
         for p in tree(ROOT / "server"):
             z.write(p, "server/" + p.relative_to(ROOT / "server").as_posix())
         z.writestr("server/LICENSE", mit)
+    with tarfile.open(out / (base + "server-linux.tar.gz"), "w:gz") as t:
+        for name, data in [*((p.relative_to(ROOT / "server").as_posix(), p.read_bytes()) for p in tree(ROOT / "server")), ("LICENSE", mit)]:
+            if name.endswith(".bat"):
+                continue
+            info = tarfile.TarInfo("server/" + name)
+            info.size = len(data)
+            info.mode = 0o755 if name.endswith(".sh") else 0o644
+            t.addfile(info, io.BytesIO(data))
+    installers(out, base, version)
     with zipfile.ZipFile(out / (base + "source.zip"), "w", zipfile.ZIP_DEFLATED) as z:
-        for folder in (GAME, ROOT / "server", ROOT / "servers", ROOT / "docs"):
+        for folder in (GAME, ROOT / "server", ROOT / "servers", ROOT / "docs", ROOT / "installer"):
             for p in tree(folder):
                 z.write(p, p.relative_to(ROOT).as_posix())
         for name in ("README.md", "LICENSE", "make_release.py", "tools/bake_models.py", "ci/build.sh", "sign_android.ps1"):

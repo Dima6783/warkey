@@ -1,0 +1,13 @@
+Package: warkey
+Version: {version}
+Section: games
+Priority: optional
+Architecture: amd64
+Installed-Size: {size}
+Depends: libc6, libfontconfig1, libgl1
+Recommends: libasound2 | libasound2t64, libpulse0, libx11-6, libxcursor1, libxinerama1, libxrandr2, libxi6
+Maintainer: LMC <noreply@warkey.invalid>
+Homepage: https://dima6783.github.io/warkey/
+Description: free 5 on 5 team shooter
+ WARKEY is a free and open source tactical team shooter with bots, local network
+ and server play, voice chat and a built-in map editor.

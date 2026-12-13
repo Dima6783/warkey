@@ -1,7 +1,7 @@
 ﻿# Собирает APK с вашим ключом и обновляет папку выпуска.
 # -From <файл>: подписать готовый APK без подписи (ветка apk-unsigned), Godot не нужен.
 # Первый запуск создаёт ключ, следующие используют его же.
-param([string]$Version = '1.3', [string]$KeyFile = '', [string]$From = '')
+param([string]$Version = '1.4', [string]$KeyFile = '', [string]$From = '')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $data = Join-Path $root 'godot-editor\app\editor_data'
