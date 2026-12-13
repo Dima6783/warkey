@@ -49,7 +49,14 @@ jobs:
         uses: actions/deploy-pages@v4
       # GitHub Pages иногда отвечает «try again later»
       - if: steps.first.outcome == 'failure'
-        run: sleep 45
+        run: sleep 90
+      - if: steps.first.outcome == 'failure'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages-2
+          path: site
       - id: second
         if: steps.first.outcome == 'failure'
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-2
